@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Auction Details - BidSphere</title><link rel="stylesheet" href="/css/styles.css"></head>
+<body>
+  <nav class="navbar" data-nav></nav>
+  <main class="container">
+    <div id="auctionContent">Loading auction...</div>
+  </main>
+  <script src="/js/api.js"></script>
+  <script>
+    BidSphere.navbar();
+    const id = new URLSearchParams(location.search).get('id');
+    async function load() {
+      const data = await BidSphere.request(`/auctions/${id}`);
+      const a = data.auction;
+      document.getElementById('auctionContent').innerHTML = `
+        <div class="detail-grid">
+          <div class="detail-image" style="background-image:url('${a.image_url || ''}')"></div>
+          <div>
+            <span class="status">${a.status}</span>
+            <h1>${a.product_name}</h1>
+            <p class="muted">${a.category_name} | Seller: ${a.business_name || 'Verified seller'}</p>
+            <p>${a.description || ''}</p>
+            <h2>Current highest bid</h2>
+            <p class="price">Rs. ${Number(a.current_highest_bid).toFixed(2)}</p>
+            <p>Starts: ${new Date(a.start_time).toLocaleString()}</p>
+            <p>Ends: ${new Date(a.end_time).toLocaleString()}</p>
+            <p>Minimum next bid: Rs. ${Number(a.current_highest_bid).toFixed(2) === '0.00'
+              ? Number(a.starting_price).toFixed(2)
+              : (Number(a.current_highest_bid) + Number(a.minimum_bid_increment)).toFixed(2)}</p>
+            <form id="bidForm">
+              <div class="form-group"><label>Bid amount</label><input name="bidAmount" type="number" step="0.01" required></div>
+              <button class="btn" type="submit">Place Bid</button>
+            </form>
+            <button class="btn secondary" id="watchButton" style="margin-top:10px">Add to Watchlist</button>
+            <div id="message" class="message"></div>
+          </div>
+        </div>
+        <h2>Bidding History</h2>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Bid</th><th>Amount</th><th>Time</th><th>Status</th></tr></thead>
+          <tbody>${data.bids.map((b,i) => `<tr><td>#${i+1}</td><td>Rs. ${Number(b.bid_amount).toFixed(2)}</td><td>${new Date(b.bid_time).toLocaleString()}</td><td>${b.bid_status}</td></tr>`).join('') || '<tr><td colspan="4">No bids yet.</td></tr>'}</tbody>
+        </table></div>`;
+      document.getElementById('bidForm').addEventListener('submit', async event => {
+        event.preventDefault();
+        const message = document.getElementById('message');
+        try {
+          const form = new FormData(event.target);
+          await BidSphere.request(`/auctions/${id}/bids`, { method:'POST', body:JSON.stringify(Object.fromEntries(form)) });
+          BidSphere.message(message, 'Bid placed successfully.', 'success');
+          setTimeout(load, 700);
+        } catch (error) { BidSphere.message(message, error.message); }
+      });
+      const watchButton = document.getElementById('watchButton');
+      if (BidSphere.user()) {
+        BidSphere.request(`/watchlist/${id}/status`).then(data => {
+          watchButton.textContent = data.saved ? '♥ Remove from Watchlist' : '♡ Add to Watchlist';
+          watchButton.classList.toggle('saved', data.saved);
+        }).catch(() => {});
+        watchButton.addEventListener('click', async () => {
+          const message = document.getElementById('message');
+          const saved = watchButton.classList.contains('saved');
+          try {
+            const data = await BidSphere.request(`/watchlist/${id}`, { method:saved ? 'DELETE' : 'POST', body:saved ? undefined : '{}' });
+            watchButton.textContent = data.saved ? '♥ Remove from Watchlist' : '♡ Add to Watchlist';
+            watchButton.classList.toggle('saved', data.saved);
+            BidSphere.message(message, data.message, 'success');
+          } catch (error) { BidSphere.message(message, error.message); }
+        });
+      } else {
+        watchButton.textContent = '♡ Login to use Watchlist';
+        watchButton.addEventListener('click', () => {
+          window.location.href = '/login.html';
+        });
+      }
+    }
+    load().catch(error => document.getElementById('auctionContent').innerHTML = `<p>${error.message}</p>`);
+  </script>
+</body>
+</html>

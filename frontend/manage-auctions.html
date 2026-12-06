@@ -1,0 +1,6 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Manage Auctions - BidSphere</title><link rel="stylesheet" href="/css/styles.css"></head>
+<body><nav class="navbar" data-nav></nav><main class="container"><h1>Manage Auctions</h1><div class="table-wrap" id="auctions"></div></main>
+<script src="/js/api.js"></script><script>
+BidSphere.navbar();BidSphere.request('/admin/auctions').then(data=>document.getElementById('auctions').innerHTML=`<table><thead><tr><th>Product</th><th>Seller</th><th>Status</th><th>Highest Bid</th><th>End Time</th></tr></thead><tbody>${data.auctions.map(a=>`<tr><td>${a.product_name}</td><td>${a.business_name}</td><td>${a.status}</td><td>Rs. ${Number(a.current_highest_bid).toFixed(2)}</td><td>${new Date(a.end_time).toLocaleString()}</td></tr>`).join('')}</tbody></table>`).catch(e=>document.getElementById('auctions').innerHTML=`<p>${e.message}</p>`);
+</script></body></html>

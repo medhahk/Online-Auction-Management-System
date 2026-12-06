@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Watchlist - BidSphere</title><link rel="stylesheet" href="/css/styles.css"></head>
+<body>
+<nav class="navbar" data-nav></nav>
+<main class="dashboard-shell">
+  <aside class="dashboard-sidebar">
+    <strong class="sidebar-title">Buyer Center</strong>
+    <a href="/buyer-dashboard.html">Overview</a>
+    <a href="/auctions.html">Browse Auctions</a>
+    <a href="/my-bids.html">My Bids</a>
+    <a class="active" href="/buyer/watchlist">♡ My Watchlist</a>
+    <a href="/payments.html">Payments</a>
+    <a href="/profile.html">My Profile</a>
+  </aside>
+  <div class="dashboard-content">
+    <div class="welcome-card">
+      <div><p class="eyebrow">SAVED AUCTIONS</p><h1>My Watchlist <span class="count-pill" id="watchlistCount">0</span></h1></div>
+      <a class="btn" href="/auctions.html">Explore Auctions</a>
+    </div>
+    <div class="watchlist-toolbar">
+      <input id="watchlistSearch" type="search" placeholder="Search saved auctions">
+      <select id="watchlistStatus">
+        <option value="">All statuses</option>
+        <option value="UPCOMING">Upcoming</option>
+        <option value="ACTIVE">Active</option>
+        <option value="CLOSED">Closed</option>
+        <option value="CANCELLED">Cancelled</option>
+      </select>
+      <select id="watchlistSort">
+        <option value="ending">Ending soon</option>
+        <option value="highest">Highest bid</option>
+        <option value="lowest">Lowest bid</option>
+        <option value="newest">Recently added</option>
+      </select>
+    </div>
+    <div class="grid" id="watchlist"><p class="muted">Loading your watchlist...</p></div>
+  </div>
+</main>
+<script src="/js/api.js"></script>
+<script>
+BidSphere.navbar();
+let savedAuctions = [];
+
+function countdown(endTime) {
+  const remaining = new Date(endTime).getTime() - Date.now();
+  if (remaining <= 0) return 'Auction ended';
+  const days = Math.floor(remaining / 86400000);
+  const hours = Math.floor((remaining % 86400000) / 3600000);
+  const minutes = Math.floor((remaining % 3600000) / 60000);
+  return days ? `${days}d ${hours}h remaining` : `${hours}h ${minutes}m remaining`;
+}
+
+function render() {
+  const search = document.getElementById('watchlistSearch').value.trim().toLowerCase();
+  const status = document.getElementById('watchlistStatus').value;
+  const sort = document.getElementById('watchlistSort').value;
+  let rows = savedAuctions.filter(a =>
+    (!status || a.status === status) &&
+    (!search || `${a.product_name} ${a.category_name} ${a.description || ''}`.toLowerCase().includes(search))
+  );
+  rows.sort((a,b) => {
+    if (sort === 'highest') return Number(b.current_highest_bid)-Number(a.current_highest_bid);
+    if (sort === 'lowest') return Number(a.current_highest_bid)-Number(b.current_highest_bid);
+    if (sort === 'ending') return new Date(a.end_time)-new Date(b.end_time);
+    return new Date(b.added_at)-new Date(a.added_at);
+  });
+  const grid = document.getElementById('watchlist');
+  if (!rows.length) {
+    grid.innerHTML = `<div class="empty-state"><h2>Your watchlist is empty.</h2><p class="muted">${savedAuctions.length ? 'No saved auctions match these filters.' : 'Save auctions to track bids and closing times.'}</p><a class="btn" href="/auctions.html">Explore Auctions</a></div>`;
+    return;
+  }
+  grid.innerHTML = rows.map(a => `
+    <article class="card">
+      ${a.image_url ? `<div class="card-image" style="background-image:url('${a.image_url}')"></div>` : '<div class="card-image"></div>'}
+      <div class="card-body">
+        <span class="status ${a.status === 'CLOSED' ? 'closed' : ''}">${a.status}</span>
+        <h3>${a.product_name}</h3>
+        <p class="muted">${a.category_name}</p>
+        <p class="price">Rs. ${Number(a.current_highest_bid).toFixed(2)}</p>
+        <p class="muted">Starting price: Rs. ${Number(a.starting_price).toFixed(2)} | ${a.bid_count || 0} bids</p>
+        <p class="countdown">${countdown(a.end_time)}</p>
+        <div class="watchlist-card-actions">
+          <a class="btn" href="/auction-details.html?id=${a.auction_id}">View Auction</a>
+          <button class="btn danger remove" data-id="${a.auction_id}">Remove</button>
+        </div>
+      </div>
+    </article>`).join('');
+  document.querySelectorAll('.remove').forEach(button => button.addEventListener('click', async () => {
+    const card = button.closest('.card');
+    const id = button.dataset.id;
+    card?.setAttribute('aria-busy', 'true');
+    try {
+      await BidSphere.request(`/watchlist/${id}`, { method:'DELETE' });
+      savedAuctions = savedAuctions.filter(a => String(a.auction_id) !== String(id));
+      document.getElementById('watchlistCount').textContent = savedAuctions.length;
+      render();
+    } catch (error) {
+      card?.removeAttribute('aria-busy');
+      alert(error.message);
+    }
+  }));
+}
+
+async function load() {
+  try {
+    const data = await BidSphere.request('/watchlist');
+    savedAuctions = data.watchlist || [];
+    document.getElementById('watchlistCount').textContent = data.count ?? savedAuctions.length;
+    render();
+  } catch (error) {
+    document.getElementById('watchlist').innerHTML = `<p class="message error">${error.message}</p>`;
+  }
+}
+
+document.getElementById('watchlistSearch').addEventListener('input', render);
+document.getElementById('watchlistStatus').addEventListener('change', render);
+document.getElementById('watchlistSort').addEventListener('change', render);
+load();
+</script></body></html>

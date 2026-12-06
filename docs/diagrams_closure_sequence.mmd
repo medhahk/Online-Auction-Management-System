@@ -1,0 +1,15 @@
+sequenceDiagram
+  participant Job as Auction Scheduler
+  participant S as Auction Service
+  participant DB as MySQL
+  Job->>S: Find expired auctions
+  S->>DB: BEGIN and lock expired auction
+  S->>DB: Select highest bid with timestamp tie-break
+  alt Valid bid exists
+    S->>DB: Close auction and save winner
+    S->>DB: Create pending payment once
+    S->>DB: Notify buyer and seller
+  else No valid bid
+    S->>DB: Close auction without winner or payment
+  end
+  S->>DB: COMMIT

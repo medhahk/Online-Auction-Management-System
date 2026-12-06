@@ -1,0 +1,91 @@
+const crypto = require('crypto');
+const db = require('../config/database');
+
+async function processPayment(req, res, next) {
+  const { auctionId, paymentMethod } = req.body;
+  if (!auctionId || !['CARD_SIMULATION','UPI_SIMULATION','NETBANKING_SIMULATION','CASH_ON_DELIVERY'].includes(paymentMethod)) {
+    return res.status(400).json({ success: false, message: 'Auction and a valid simulated payment method are required.' });
+  }
+  const connection = await db.getConnection();
+  try {
+    await connection.beginTransaction();
+    const [payments] = await connection.execute(
+      `SELECT payment_id, auction_id, buyer_id, amount, payment_status
+       FROM PAYMENTS WHERE auction_id = ? FOR UPDATE`,
+      [auctionId]
+    );
+    if (!payments.length) {
+      throw Object.assign(new Error('No payment record exists for this auction.'), { statusCode: 404 });
+    }
+    const payment = payments[0];
+    if (payment.buyer_id !== req.user.userId) {
+      throw Object.assign(new Error('This payment belongs to another buyer.'), { statusCode: 403 });
+    }
+    if (payment.payment_status === 'SUCCESSFUL') {
+      await connection.commit();
+      const [existing] = await db.execute(
+        'SELECT * FROM PAYMENTS WHERE payment_id = ?',
+        [payment.payment_id]
+      );
+      return res.json({ success: true, idempotent: true, payment: existing[0] });
+    }
+    const transactionReference = `SIM-${Date.now()}-${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
+    await connection.execute(
+      `UPDATE PAYMENTS
+       SET payment_method = ?, payment_status = 'SUCCESSFUL',
+           payment_date = NOW(), transaction_reference = ?
+       WHERE payment_id = ?`,
+      [paymentMethod, transactionReference, payment.payment_id]
+    );
+    await connection.execute(
+      `INSERT INTO NOTIFICATIONS (user_id, message, notification_type)
+       VALUES (?, ?, 'PAYMENT_SUCCESS')`,
+      [req.user.userId, `Payment ${transactionReference} was recorded successfully.`]
+    );
+    await connection.execute(
+      'INSERT INTO AUDIT_LOGS (user_id, action, entity_name, record_id) VALUES (?, ?, ?, ?)',
+      [req.user.userId, 'PAYMENT_SUCCESS', 'PAYMENTS', String(payment.payment_id)]
+    );
+    await connection.commit();
+    const [saved] = await db.execute('SELECT * FROM PAYMENTS WHERE payment_id = ?', [payment.payment_id]);
+    return res.json({ success: true, payment: saved[0] });
+  } catch (error) {
+    await connection.rollback();
+    return next(error);
+  } finally {
+    connection.release();
+  }
+}
+
+async function myPayments(req, res, next) {
+  try {
+    const [rows] = await db.execute(
+      `SELECT pay.*, a.auction_id, p.product_name
+       FROM PAYMENTS pay
+       JOIN AUCTIONS a ON a.auction_id = pay.auction_id
+       JOIN PRODUCTS p ON p.product_id = a.product_id
+       WHERE pay.buyer_id = ? ORDER BY pay.payment_id DESC`,
+      [req.user.userId]
+    );
+    res.json({ success: true, payments: rows });
+  } catch (error) {
+    next(error);
+  }
+}
+
+async function paymentDetails(req, res, next) {
+  try {
+    const [rows] = await db.execute(
+      `SELECT pay.*, p.product_name
+       FROM PAYMENTS pay
+       JOIN AUCTIONS a ON a.auction_id=pay.auction_id
+       JOIN PRODUCTS p ON p.product_id=a.product_id
+       WHERE pay.payment_id=? AND pay.buyer_id=?`,
+      [req.params.id, req.user.userId]
+    );
+    if (!rows.length) return res.status(404).json({ success:false, message:'Payment not found.' });
+    res.json({ success:true, payment:rows[0] });
+  } catch (error) { next(error); }
+}
+
+module.exports = { processPayment, myPayments, paymentDetails };

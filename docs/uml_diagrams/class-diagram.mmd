@@ -1,0 +1,87 @@
+---
+title: BidSphere UML Class Diagram
+---
+classDiagram
+  class User {
+    +int userId
+    +string username
+    +string email
+    +string passwordHash
+    +string role
+    +string accountStatus
+    +register()
+    +login()
+  }
+
+  class Buyer {
+    +int buyerId
+    +string phoneNumber
+    +string shippingAddress
+  }
+
+  class Seller {
+    +int sellerId
+    +string businessName
+    +string phoneNumber
+    +string businessAddress
+    +string verificationStatus
+  }
+
+  class Admin {
+    +int adminId
+    +string permissionLevel
+  }
+
+  class Product {
+    +int productId
+    +string productName
+    +string approvalStatus
+  }
+
+  class Category {
+    +int categoryId
+    +string categoryName
+  }
+
+  class Auction {
+    +int auctionId
+    +datetime startTime
+    +datetime endTime
+    +decimal currentHighestBid
+    +string status
+    +close()
+  }
+
+  class Bid {
+    +int bidId
+    +decimal bidAmount
+    +datetime bidTime
+    +string bidStatus
+  }
+
+  class Payment {
+    +int paymentId
+    +decimal amount
+    +string paymentMethod
+    +string paymentStatus
+  }
+
+  class Watchlist
+  class Notification
+  class AuditLog
+
+  User <|-- Buyer
+  User <|-- Seller
+  User <|-- Admin
+  Seller "1" --> "*" Product
+  Category "1" --> "*" Product
+  Product "1" --> "1" Auction
+  Auction "1" --> "*" Bid
+  Buyer "1" --> "*" Bid
+  Auction "1" --> "0..1" Payment
+  Buyer "1" --> "*" Payment
+  Buyer "1" --> "*" Watchlist
+  Auction "1" --> "*" Watchlist
+  User "1" --> "*" Notification
+  User "1" --> "*" AuditLog
+  Admin "0..1" --> "*" Auction

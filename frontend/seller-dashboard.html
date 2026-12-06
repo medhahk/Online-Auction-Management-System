@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Seller Dashboard - BidSphere</title><link rel="stylesheet" href="/css/styles.css"></head>
+<body>
+  <nav class="navbar" data-nav></nav>
+  <main class="container">
+    <h1>Seller Dashboard</h1>
+    <div class="stats" id="stats"></div>
+  </main>
+  <script src="/js/api.js"></script>
+  <script>
+    BidSphere.navbar();
+    BidSphere.request('/seller/dashboard').then(data=>{
+      const s=data.statistics;
+      document.getElementById('stats').innerHTML=[
+        ['Total products',s.total_products],['Active auctions',s.active_auctions],['Completed auctions',s.completed_auctions],
+        ['Total bids',s.total_bids],['Pending approval',s.pending_products]
+      ].map(([label,value])=>`<div class="stat"><strong>${value}</strong>${label}</div>`).join('');
+    }).catch(error=>document.getElementById('stats').innerHTML=`<p>${error.message}</p>`);
+  </script>
+</body>
+</html>

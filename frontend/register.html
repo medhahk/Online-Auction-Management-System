@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Register - BidSphere</title><link rel="stylesheet" href="/css/styles.css"></head>
+<body>
+  <nav class="navbar" data-nav></nav>
+  <main class="container">
+    <form class="card form-card" id="registerForm">
+      <h1>Create account</h1>
+      <div class="form-group"><label>Username</label><input name="username" required></div>
+      <div class="form-group"><label>Email</label><input name="email" type="email" required></div>
+      <div class="form-group"><label>Password</label><input name="password" type="password" minlength="8" required></div>
+      <div class="form-group"><label>Role</label><select name="role" id="role"><option value="BUYER">Buyer</option><option value="SELLER">Seller</option></select></div>
+      <div class="form-group"><label>Phone number</label><input name="phoneNumber"></div>
+      <div class="form-group" id="addressGroup"><label>Shipping address</label><input name="shippingAddress"></div>
+      <div id="sellerFields" style="display:none">
+        <div class="form-group"><label>Business name</label><input name="businessName"></div>
+        <div class="form-group"><label>Business address</label><input name="businessAddress"></div>
+      </div>
+      <div id="message" class="message"></div>
+      <button class="btn" type="submit">Register</button>
+    </form>
+  </main>
+  <script src="/js/api.js"></script>
+  <script>
+    BidSphere.navbar();
+    const role = document.getElementById('role');
+    role.addEventListener('change', () => {
+      const seller = role.value === 'SELLER';
+      document.getElementById('sellerFields').style.display = seller ? 'block' : 'none';
+      document.getElementById('addressGroup').style.display = seller ? 'none' : 'grid';
+    });
+    document.getElementById('registerForm').addEventListener('submit', async event => {
+      event.preventEvent?.();
+      event.preventDefault();
+      const message = document.getElementById('message');
+      const form = new FormData(event.target);
+      try {
+        await BidSphere.request('/auth/register', { method: 'POST', body: JSON.stringify(Object.fromEntries(form)) });
+        BidSphere.message(message, 'Registration successful. You can now login.', 'success');
+        setTimeout(() => window.location.href = '/login.html', 900);
+      } catch (error) { BidSphere.message(message, error.message); }
+    });
+  </script>
+</body>
+</html>

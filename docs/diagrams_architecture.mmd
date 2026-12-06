@@ -1,0 +1,8 @@
+flowchart LR
+  Browser[HTML/CSS/JavaScript Frontend] -->|HTTPS or HTTP locally| API[Express REST API]
+  API --> Auth[JWT and bcrypt Authentication]
+  API --> Services[Bid, Auction, Payment Services]
+  Services --> Pool[mysql2 Connection Pool]
+  Pool --> MySQL[(MySQL 8 InnoDB)]
+  MySQL --> Tables[12 Application Tables]
+  MySQL --> DBLogic[Views, Procedures, Functions, Triggers]

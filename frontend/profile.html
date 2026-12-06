@@ -1,0 +1,6 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Profile - BidSphere</title><link rel="stylesheet" href="/css/styles.css"></head>
+<body><nav class="navbar" data-nav></nav><main class="container"><div class="card form-card" id="profile"><h1>My Profile</h1></div></main>
+<script src="/js/api.js"></script><script>
+BidSphere.navbar();BidSphere.request('/auth/profile').then(data=>{const p=data.profile;document.getElementById('profile').innerHTML=`<h1>My Profile</h1><p><strong>${p.username}</strong></p><p>${p.email}</p><p>Role: ${p.role}</p><p>Status: ${p.account_status}</p>`}).catch(e=>document.getElementById('profile').innerHTML=`<p>${e.message}</p>`);
+</script></body></html>

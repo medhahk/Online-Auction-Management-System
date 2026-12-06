@@ -1,0 +1,16 @@
+sequenceDiagram
+  participant B as Buyer
+  participant F as Frontend
+  participant API as Express API
+  participant S as Bid Service
+  participant DB as MySQL
+  B->>F: Submit bid
+  F->>API: POST /api/auctions/:id/bids
+  API->>S: Authenticate and place bid
+  S->>DB: BEGIN and lock auction row
+  DB-->>S: Auction and seller data
+  S->>S: Validate status, time, owner, increment
+  S->>DB: Insert bid and update highest bid
+  S->>DB: Create notifications and audit record
+  S->>DB: COMMIT
+  DB-->>F: Bid confirmation

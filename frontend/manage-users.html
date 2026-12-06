@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Manage Users - BidSphere</title><link rel="stylesheet" href="/css/styles.css"></head>
+<body><nav class="navbar" data-nav></nav><main class="container"><h1>Manage Users</h1><div class="table-wrap" id="users"></div></main>
+<script src="/js/api.js"></script>
+<script>
+BidSphere.navbar();
+async function load(){
+ const data=await BidSphere.request('/admin/users');
+ document.getElementById('users').innerHTML=`<table><thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Status</th><th>Action</th></tr></thead><tbody>${data.users.map(u=>`<tr><td>${u.username}</td><td>${u.email}</td><td>${u.role}</td><td>${u.account_status}</td><td><select class="status-select" data-id="${u.user_id}"><option${u.account_status==='ACTIVE'?' selected':''}>ACTIVE</option><option${u.account_status==='SUSPENDED'?' selected':''}>SUSPENDED</option><option${u.account_status==='DEACTIVATED'?' selected':''}>DEACTIVATED</option></select></td></tr>`).join('')}</tbody></table>`;
+ document.querySelectorAll('.status-select').forEach(select=>select.addEventListener('change',()=>BidSphere.request(`/admin/users/${select.dataset.id}/status`,{method:'PUT',body:JSON.stringify({status:select.value})}).then(load)));
+}
+load().catch(error=>document.getElementById('users').innerHTML=`<p>${error.message}</p>`);
+</script></body></html>

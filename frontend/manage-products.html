@@ -1,0 +1,9 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Manage Products - BidSphere</title><link rel="stylesheet" href="/css/styles.css"></head>
+<body><nav class="navbar" data-nav></nav><main class="container"><h1>Product Approvals</h1><div id="message" class="message"></div><div class="table-wrap" id="products"></div></main>
+<script src="/js/api.js"></script><script>
+BidSphere.navbar();
+async function load(){const data=await BidSphere.request('/admin/products');document.getElementById('products').innerHTML=`<table><thead><tr><th>Product</th><th>Seller</th><th>Category</th><th>Status</th><th>Action</th></tr></thead><tbody>${data.products.map(p=>`<tr><td>${p.product_name}</td><td>${p.business_name}</td><td>${p.category_name}</td><td>${p.approval_status}</td><td><button class="btn approve" data-id="${p.product_id}" data-status="APPROVED">Approve</button> <button class="btn danger reject" data-id="${p.product_id}" data-status="REJECTED">Reject</button></td></tr>`).join('')}</tbody></table>`;
+document.querySelectorAll('[data-status]').forEach(b=>b.addEventListener('click',async()=>{try{await BidSphere.request(`/admin/products/${b.dataset.id}/approval`,{method:'PUT',body:JSON.stringify({status:b.dataset.status})});BidSphere.message(document.getElementById('message'),'Product status updated.','success');load();}catch(e){BidSphere.message(document.getElementById('message'),e.message)}}));}
+load().catch(e=>BidSphere.message(document.getElementById('message'),e.message));
+</script></body></html>

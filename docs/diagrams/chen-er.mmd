@@ -1,0 +1,46 @@
+---
+title: BidSphere Chen Notation ER Diagram
+---
+erDiagram
+    USERS ||--o| BUYERS : specializes
+    USERS ||--o| SELLERS : specializes
+    USERS ||--o| ADMINS : specializes
+    SELLERS ||--o{ PRODUCTS : creates
+    CATEGORIES ||--o{ PRODUCTS : classifies
+    PRODUCTS ||--o| AUCTIONS : is-listed-in
+    AUCTIONS ||--o{ BIDS : receives
+    BUYERS ||--o{ BIDS : places
+    AUCTIONS o|--|| PAYMENTS : generates
+    BUYERS ||--o{ PAYMENTS : makes
+    BUYERS ||--o{ WATCHLISTS : adds
+    AUCTIONS ||--o{ WATCHLISTS : is-saved-in
+    USERS ||--o{ NOTIFICATIONS : receives
+    USERS ||--o{ AUDIT_LOGS : performs
+    ADMINS o|--o{ AUCTIONS : creates
+
+    USERS {
+        int user_id PK
+        string username
+        string email UK
+        string password_hash
+        string role
+        string account_status
+        datetime created_at
+        datetime updated_at
+    }
+    BUYERS {
+        int buyer_id PK_FK
+        string phone_number
+        string shipping_address
+    }
+    SELLERS {
+        int seller_id PK_FK
+        string business_name
+        string phone_number
+        string business_address
+        string verification_status
+    }
+    ADMINS {
+        int admin_id PK_FK
+        string permission_level
+    }

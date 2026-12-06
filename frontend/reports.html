@@ -1,0 +1,9 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Reports - BidSphere</title><link rel="stylesheet" href="/css/styles.css"></head>
+<body><nav class="navbar" data-nav></nav><main class="container"><h1>Reports and Analytics</h1><div id="reports"></div></main>
+<script src="/js/api.js"></script><script>
+BidSphere.navbar();BidSphere.request('/admin/reports').then(data=>{
+const r=data.reports;
+document.getElementById('reports').innerHTML=`<h2>Monthly Auction Activity</h2><div class="grid">${r.monthly.map(x=>`<div class="stat"><strong>${x.auctions}</strong>${x.month}</div>`).join('')}</div><h2>Top Buyers</h2><div class="grid">${r.topBuyers.map(x=>`<div class="stat"><strong>${x.bid_count}</strong>${x.username}</div>`).join('')}</div><h2>Payment Summary</h2><div class="grid">${r.paymentSummary.map(x=>`<div class="stat"><strong>${x.total}</strong>${x.payment_status}</div>`).join('')}</div>`;
+}).catch(e=>document.getElementById('reports').innerHTML=`<p>${e.message}</p>`);
+</script></body></html>

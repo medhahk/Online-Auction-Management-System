@@ -1,0 +1,12 @@
+sequenceDiagram
+  participant U as User
+  participant F as Frontend
+  participant A as Express API
+  participant M as MySQL
+  U->>F: Enter credentials
+  F->>A: POST /api/auth/login
+  A->>M: Find user by email
+  M-->>A: User and password hash
+  A->>A: Verify bcrypt hash and account status
+  A-->>F: JWT and profile
+  F-->>U: Redirect to role dashboard

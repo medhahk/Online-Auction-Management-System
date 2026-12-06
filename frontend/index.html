@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>BidSphere - Live Auctions</title>
+  <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+  <nav class="navbar" data-nav></nav>
+  <main class="container">
+    <section class="hero">
+      <div class="hero-copy">
+        <h1>Bid boldly.<br>Win brilliantly.</h1>
+        <p>Discover live auctions, place transparent bids, and track every result in one marketplace.</p>
+        <a class="btn secondary" href="/auctions.html">Explore Auctions</a>
+      </div>
+      <div class="hero-panel"></div>
+    </section>
+    <h2>Active Auctions</h2>
+    <div class="grid" id="featuredAuctions"></div>
+  </main>
+  <footer class="footer">BidSphere - Secure academic auction simulation</footer>
+  <script src="/js/api.js"></script>
+  <script>
+    BidSphere.navbar();
+    fetch('/api/auctions?status=ACTIVE&limit=6')
+      .then(r => r.json()).then(data => {
+        const grid = document.getElementById('featuredAuctions');
+        if (!data.auctions?.length) {
+          grid.innerHTML = '<p class="muted">No active auctions are available right now.</p>';
+          return;
+        }
+        grid.innerHTML = data.auctions.map(a => `
+          <article class="card">
+            <div class="card-image" style="background-image:url('${a.image_url || ''}')"></div>
+            <div class="card-body">
+              <span class="status">${a.status}</span>
+              <h3>${a.product_name}</h3>
+              <p class="muted">${a.category_name}</p>
+              <p class="price">Current: Rs. ${Number(a.current_highest_bid).toFixed(2)}</p>
+              <a class="btn" href="/auction-details.html?id=${a.auction_id}">View Auction</a>
+            </div>
+          </article>`).join('');
+      });
+  </script>
+</body>
+</html>

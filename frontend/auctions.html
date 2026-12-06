@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Auctions - BidSphere</title><link rel="stylesheet" href="/css/styles.css"></head>
+<body>
+  <nav class="navbar" data-nav></nav>
+  <main class="container">
+    <h1>Browse Auctions</h1>
+    <div class="search-bar">
+      <input id="search" placeholder="Search product name or description">
+      <select id="category"><option value="">All categories</option></select>
+      <select id="status"><option value="">All statuses</option><option>ACTIVE</option><option>UPCOMING</option><option>CLOSED</option></select>
+      <input id="minPrice" type="number" min="0" placeholder="Min bid">
+      <input id="maxPrice" type="number" min="0" placeholder="Max bid">
+      <select id="sort">
+        <option value="ending">Ending soon</option>
+        <option value="newest">Newest</option>
+        <option value="highest">Highest bid</option>
+        <option value="lowest">Lowest bid</option>
+      </select>
+      <button class="btn" id="searchButton">Search</button>
+    </div>
+    <div class="grid" id="auctionGrid"></div>
+  </main>
+  <script src="/js/api.js"></script>
+  <script>
+    BidSphere.navbar();
+    async function load() {
+      const search = document.getElementById('search').value;
+      const status = document.getElementById('status').value;
+      const category = document.getElementById('category').value;
+      const minPrice = document.getElementById('minPrice').value;
+      const maxPrice = document.getElementById('maxPrice').value;
+      const sort = document.getElementById('sort').value;
+      const params = new URLSearchParams();
+      if (search) params.set('search', search);
+      if (status) params.set('status', status);
+      if (category) params.set('category', category);
+      if (minPrice) params.set('minPrice', minPrice);
+      if (maxPrice) params.set('maxPrice', maxPrice);
+      params.set('sort', sort);
+      const data = await BidSphere.request(`/auctions?${params}`);
+      const grid = document.getElementById('auctionGrid');
+      grid.innerHTML = data.auctions.length ? data.auctions.map(a => `
+        <article class="card">
+          <div class="card-image" style="background-image:url('${a.image_url || ''}')"></div>
+          <div class="card-body">
+            <span class="status ${a.status === 'CLOSED' ? 'closed' : ''}">${a.status}</span>
+            <h3>${a.product_name}</h3>
+            <p class="muted">${a.category_name}</p>
+            <p class="price">Rs. ${Number(a.current_highest_bid).toFixed(2)}</p>
+            <p class="muted">${a.bid_count || 0} bids | Ends ${new Date(a.end_time).toLocaleString()}</p>
+            <div class="auction-card-actions">
+              <a class="btn" href="/auction-details.html?id=${a.auction_id}">View Details</a>
+              ${BidSphere.user() ? `<button class="btn heart-button" data-watch="${a.auction_id}" title="Toggle Watchlist">♡</button>` : ''}
+            </div>
+          </div>
+        </article>`).join('') : '<p class="muted">No auctions match these filters.</p>';
+      document.querySelectorAll('[data-watch]').forEach(button => {
+        const id = button.dataset.watch;
+        BidSphere.request(`/watchlist/${id}/status`).then(data => {
+          button.textContent = data.saved ? '♥' : '♡';
+          button.classList.toggle('saved', data.saved);
+        }).catch(() => {});
+        button.addEventListener('click', async () => {
+          const saved = button.classList.contains('saved');
+          try {
+            const data = await BidSphere.request(`/watchlist/${id}`, { method:saved ? 'DELETE' : 'POST', body:saved ? undefined : '{}' });
+            button.textContent = data.saved ? '♥' : '♡';
+            button.classList.toggle('saved', data.saved);
+          } catch (error) { alert(error.message); }
+        });
+      });
+    }
+    document.getElementById('searchButton').addEventListener('click', load);
+    BidSphere.request('/products/categories').then(data => {
+      const select = document.getElementById('category');
+      (data.categories || []).forEach(category => {
+        const option = document.createElement('option');
+        option.value = category.category_id;
+        option.textContent = category.category_name;
+        select.appendChild(option);
+      });
+    }).catch(() => {});
+    load().catch(error => document.getElementById('auctionGrid').innerHTML = `<p class="muted">${error.message}</p>`);
+  </script>
+</body>
+</html>

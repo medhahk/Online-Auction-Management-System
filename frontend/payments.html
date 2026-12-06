@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Payments - BidSphere</title><link rel="stylesheet" href="/css/styles.css"></head>
+<body><nav class="navbar" data-nav></nav><main class="container"><h1>Payment History</h1><div id="paymentMessage" class="message"></div><div class="table-wrap" id="payments"></div></main>
+<script src="/js/api.js"></script>
+<script>
+BidSphere.navbar();
+async function load(){
+ const data=await BidSphere.request('/payments/my-payments');
+ document.getElementById('payments').innerHTML=`<table><thead><tr><th>Product</th><th>Amount</th><th>Status</th><th>Reference</th><th>Action</th></tr></thead><tbody>${data.payments.map(p=>`<tr><td>${p.product_name}</td><td>Rs. ${Number(p.amount).toFixed(2)}</td><td>${p.payment_status}</td><td>${p.transaction_reference||'-'}</td><td>${p.payment_status==='PENDING'?`<button class="btn pay" data-id="${p.auction_id}">Pay (Simulation)</button>`:'Paid'}</td></tr>`).join('')||'<tr><td colspan="5">No payments.</td></tr>'}</tbody></table>`;
+ document.querySelectorAll('.pay').forEach(button=>button.addEventListener('click',async()=>{
+  try{
+   await BidSphere.request('/payments',{method:'POST',body:JSON.stringify({auctionId:Number(button.dataset.id),paymentMethod:'UPI_SIMULATION'})});
+   BidSphere.message(document.getElementById('paymentMessage'),'Simulated payment successful.','success');load();
+  }catch(error){BidSphere.message(document.getElementById('paymentMessage'),error.message);}
+ }));
+}
+load().catch(error=>BidSphere.message(document.getElementById('paymentMessage'),error.message));
+</script></body></html>

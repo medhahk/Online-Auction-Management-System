@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Buyer Dashboard - BidSphere</title><link rel="stylesheet" href="/css/styles.css"></head>
+<body>
+  <nav class="navbar" data-nav></nav>
+  <main class="dashboard-shell">
+    <aside class="dashboard-sidebar">
+      <strong class="sidebar-title">Buyer Center</strong>
+      <a class="active" href="/buyer-dashboard.html">Overview</a>
+      <a href="/auctions.html">Browse Auctions</a>
+      <a href="/my-bids.html">My Bids</a>
+      <a href="/buyer/watchlist">♡ My Watchlist</a>
+      <a href="/payments.html">Payments</a>
+      <a href="/profile.html">My Profile</a>
+      <button class="sidebar-logout" id="dashboardLogout">Logout</button>
+    </aside>
+    <div class="dashboard-content">
+      <section class="welcome-card">
+        <div>
+          <p class="eyebrow">BUYER DASHBOARD</p>
+          <h1 id="welcomeTitle">Welcome back</h1>
+          <p class="muted" id="welcomeEmail">Loading profile...</p>
+        </div>
+        <a class="btn" href="/auctions.html">Browse Auctions</a>
+      </section>
+      <div class="stats" id="stats"><p class="muted">Loading dashboard...</p></div>
+      <div class="dashboard-grid">
+        <section class="card dashboard-section" id="recentSection">
+          <h2>Recent Bids</h2>
+          <div id="recentBids"><p class="muted">Loading recent bids...</p></div>
+        </section>
+        <section class="card dashboard-section" id="notificationsSection">
+          <h2>Recent Notifications</h2>
+          <div id="notifications"><p class="muted">Loading notifications...</p></div>
+        </section>
+      </div>
+      <section>
+        <div class="section-heading"><h2>Recommended Auctions</h2><a href="/auctions.html">View all</a></div>
+        <div class="grid" id="recommended"><p class="muted">Loading recommended auctions...</p></div>
+      </section>
+    </div>
+  </main>
+  <script src="/js/api.js"></script>
+  <script>
+    (async () => {
+      const current = BidSphere.user();
+      if (!current) {
+        window.location.href = '/login.html';
+        return;
+      }
+      if (current.role !== 'BUYER') {
+        window.location.href = current.role === 'ADMIN'
+          ? '/admin-dashboard.html'
+          : '/seller-dashboard.html';
+        return;
+      }
+
+      BidSphere.navbar();
+      document.getElementById('dashboardLogout').addEventListener('click', () => {
+        BidSphere.logout();
+        window.location.href = '/index.html';
+      });
+      try {
+        const data = await BidSphere.request('/buyer/dashboard');
+        const s = data.statistics || {};
+        if (data.profile) {
+          document.getElementById('welcomeTitle').textContent = `Welcome back, ${data.profile.username}`;
+          document.getElementById('welcomeEmail').textContent = data.profile.email;
+        }
+        document.getElementById('stats').innerHTML = [
+          ['Total bids', s.total_bids ?? 0],
+          ['Active bids', s.active_bids ?? 0],
+          ['Auctions won', s.auctions_won ?? 0],
+          ['Watchlist', s.watchlist_count ?? 0],
+          ['Pending payments', s.pending_payments ?? 0]
+        ].map(([label,value]) => `<div class="stat"><strong>${value}</strong>${label}</div>`).join('');
+
+        const bids = data.recentBids || [];
+        document.getElementById('recentBids').innerHTML = bids.length
+          ? bids.map(b => `<p><strong>${b.product_name}</strong>: Rs. ${Number(b.bid_amount).toFixed(2)} - ${b.bid_status}</p>`).join('')
+          : '<p class="muted">You have not placed any bids yet.</p>';
+
+        const notifications = data.notifications || [];
+        document.getElementById('notifications').innerHTML = notifications.length
+          ? notifications.map(n => `<p>${n.message}</p>`).join('')
+          : '<p class="muted">No notifications yet.</p>';
+
+        const recommended = data.recommended || [];
+        document.getElementById('recommended').innerHTML = recommended.length
+          ? recommended.map(a => `
+            <article class="card">
+              <div class="card-body">
+                <span class="status">${a.category_name}</span>
+                <h3>${a.product_name}</h3>
+                <p class="price">Rs. ${Number(a.current_highest_bid).toFixed(2)}</p>
+                <a class="btn" href="/auction-details.html?id=${a.auction_id}">View auction</a>
+              </div>
+            </article>`).join('')
+          : '<p class="muted">No active recommendations.</p>';
+      } catch (error) {
+        const message = error.message || 'Unable to load the buyer dashboard.';
+        document.getElementById('stats').innerHTML = `<p class="message error">${message}</p>`;
+        document.getElementById('recentBids').innerHTML = '<p class="muted">Recent bids unavailable.</p>';
+        document.getElementById('notifications').innerHTML = '<p class="muted">Notifications unavailable.</p>';
+        document.getElementById('recommended').innerHTML = '<p class="muted">Recommendations unavailable.</p>';
+      }
+    })();
+  </script>
+</body>
+</html>

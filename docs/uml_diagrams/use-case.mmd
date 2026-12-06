@@ -1,0 +1,51 @@
+---
+title: BidSphere Use Case Diagram
+---
+flowchart LR
+  Buyer((Buyer))
+  Seller((Seller))
+  Admin((Administrator))
+
+  subgraph System["BidSphere Online Auction Management System"]
+    U1["Register / Login"]
+    U2["Manage Profile"]
+    U3["Browse and Search Auctions"]
+    U4["Place Bid"]
+    U5["Manage Watchlist"]
+    U6["View Won Auctions"]
+    U7["Make Simulated Payment"]
+
+    U8["Manage Products"]
+    U9["Create Auction"]
+    U10["Monitor Bids"]
+    U11["View Auction Results"]
+
+    U12["Manage Users"]
+    U13["Approve Products"]
+    U14["Manage Categories"]
+    U15["Monitor Auctions and Payments"]
+    U16["View Reports and Audit Logs"]
+  end
+
+  Buyer --> U1
+  Buyer --> U2
+  Buyer --> U3
+  Buyer --> U4
+  Buyer --> U5
+  Buyer --> U6
+  Buyer --> U7
+  Buyer -.-> U11
+
+  Seller --> U1
+  Seller --> U2
+  Seller --> U8
+  Seller --> U9
+  Seller --> U10
+  Seller --> U11
+
+  Admin --> U1
+  Admin --> U12
+  Admin --> U13
+  Admin --> U14
+  Admin --> U15
+  Admin --> U16

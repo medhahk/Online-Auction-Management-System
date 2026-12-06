@@ -1,0 +1,11 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>My Bids - BidSphere</title><link rel="stylesheet" href="/css/styles.css"></head>
+<body><nav class="navbar" data-nav></nav><main class="container"><h1>My Bids</h1><div class="table-wrap" id="bids"></div></main>
+<script src="/js/api.js"></script>
+<script>
+BidSphere.navbar();
+BidSphere.request('/bids/my-bids').then(data=>{
+ document.getElementById('bids').innerHTML=`<table><thead><tr><th>Product</th><th>My Bid</th><th>Auction</th><th>Status</th></tr></thead><tbody>${data.bids.map(b=>`<tr><td>${b.product_name}</td><td>Rs. ${Number(b.bid_amount).toFixed(2)}</td><td>${b.auction_status}</td><td>${b.bid_status}</td></tr>`).join('')||'<tr><td colspan="4">No bids placed.</td></tr>'}</tbody></table>`;
+}).catch(error=>document.getElementById('bids').innerHTML=`<p>${error.message}</p>`);
+</script></body></html>
