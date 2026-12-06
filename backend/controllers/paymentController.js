@@ -42,6 +42,21 @@ async function processPayment(req, res, next) {
        VALUES (?, ?, 'PAYMENT_SUCCESS')`,
       [req.user.userId, `Payment ${transactionReference} was recorded successfully.`]
     );
+    const [sellerRows] = await connection.execute(
+      `SELECT p.seller_id
+       FROM PAYMENTS pay
+       JOIN AUCTIONS a ON a.auction_id=pay.auction_id
+       JOIN PRODUCTS p ON p.product_id=a.product_id
+       WHERE pay.payment_id=?`,
+      [payment.payment_id]
+    );
+    if (sellerRows.length) {
+      await connection.execute(
+        `INSERT INTO NOTIFICATIONS (user_id,message,notification_type)
+         VALUES (?, ?, 'PAYMENT_SUCCESS')`,
+        [sellerRows[0].seller_id, `Payment ${transactionReference} was received for auction #${payment.auction_id}.`]
+      );
+    }
     await connection.execute(
       'INSERT INTO AUDIT_LOGS (user_id, action, entity_name, record_id) VALUES (?, ?, ?, ?)',
       [req.user.userId, 'PAYMENT_SUCCESS', 'PAYMENTS', String(payment.payment_id)]

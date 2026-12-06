@@ -1,3 +1,5 @@
+USE online_auction_system;
+
 ALTER TABLE PAYMENTS
   MODIFY payment_method ENUM(
     'CARD_SIMULATION',

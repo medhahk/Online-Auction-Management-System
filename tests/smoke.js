@@ -44,6 +44,21 @@ async function check(path) {
     const filteredAuctionsBody = await filteredAuctionsResponse.text();
     console.log(`/api/auctions filters: HTTP ${filteredAuctionsResponse.status} ${filteredAuctionsBody}`);
     if (!filteredAuctionsResponse.ok) process.exitCode = 1;
+
+    const notificationsResponse = await fetch(`${baseUrl}/api/notifications`, {
+      headers: { Authorization: `Bearer ${login.token}` }
+    });
+    const notificationsBody = await notificationsResponse.text();
+    console.log(`/api/notifications: HTTP ${notificationsResponse.status} ${notificationsBody}`);
+    if (!notificationsResponse.ok) process.exitCode = 1;
+
+    const markAllResponse = await fetch(`${baseUrl}/api/notifications/read-all`, {
+      method: 'PUT',
+      headers: { Authorization: `Bearer ${login.token}` }
+    });
+    const markAllBody = await markAllResponse.text();
+    console.log(`/api/notifications/read-all: HTTP ${markAllResponse.status} ${markAllBody}`);
+    if (!markAllResponse.ok) process.exitCode = 1;
   }
   if (!health) process.exitCode = 1;
 })();
