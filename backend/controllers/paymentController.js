@@ -144,6 +144,15 @@ async function processPaymentById(req, res, next) {
          payment_date=NULL, transaction_reference=NULL WHERE payment_id=?`,
         [paymentMethod, payment.payment_id]
       );
+      await connection.execute(
+        `INSERT INTO NOTIFICATIONS (user_id,message,notification_type)
+         VALUES (?, ?, 'PAYMENT_FAILED')`,
+        [req.user.userId, `Payment for auction #${payment.auction_id} failed. You can retry.`]
+      );
+      await connection.execute(
+        'INSERT INTO AUDIT_LOGS (user_id,action,entity_name,record_id) VALUES (?,?,?,?)',
+        [req.user.userId,'PAYMENT_FAILED','PAYMENTS',String(payment.payment_id)]
+      );
       await connection.commit();
       return res.status(402).json({ success:false, message:'Simulated payment failed. You may retry.' });
     }

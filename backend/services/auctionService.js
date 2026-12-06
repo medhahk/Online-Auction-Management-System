@@ -51,6 +51,11 @@ async function closeExpiredAuctions() {
            VALUES (?, ?, 'AUCTION_WON')`,
           [winner.buyer_id, `Congratulations! You won auction #${auctionId}.`]
         );
+        await connection.execute(
+          `INSERT INTO NOTIFICATIONS (user_id,message,notification_type)
+           VALUES (?, ?, 'PAYMENT_PENDING')`,
+          [winner.buyer_id, `Payment is pending for your winning auction #${auctionId}.`]
+        );
         const [sellerRows] = await connection.execute(
           `SELECT p.seller_id
            FROM AUCTIONS a JOIN PRODUCTS p ON p.product_id = a.product_id
@@ -146,6 +151,11 @@ async function closeAuctionById(auctionId) {
         `INSERT INTO NOTIFICATIONS (user_id,message,notification_type)
          VALUES (?, ?, 'AUCTION_WON')`,
         [winner.buyer_id, `Congratulations! You won auction #${auctionId}.`]
+      );
+      await connection.execute(
+        `INSERT INTO NOTIFICATIONS (user_id,message,notification_type)
+         VALUES (?, ?, 'PAYMENT_PENDING')`,
+        [winner.buyer_id, `Payment is pending for your winning auction #${auctionId}.`]
       );
     } else {
       await connection.execute("UPDATE AUCTIONS SET status='CLOSED', winner_bid_id=NULL WHERE auction_id=?", [auctionId]);
