@@ -24,4 +24,16 @@ async function markRead(req, res, next) {
   }
 }
 
-module.exports = { myNotifications, markRead };
+async function markAllRead(req, res, next) {
+  try {
+    await db.execute(
+      'UPDATE NOTIFICATIONS SET read_status=TRUE WHERE user_id=?',
+      [req.user.userId]
+    );
+    res.json({ success:true, message:'All notifications marked as read.' });
+  } catch (error) {
+    next(error);
+  }
+}
+
+module.exports = { myNotifications, markRead, markAllRead };

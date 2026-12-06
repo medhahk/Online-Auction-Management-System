@@ -31,6 +31,16 @@ async function closeExpiredAuctions() {
           [winner.bid_id, winner.bid_amount, auctionId]
         );
         await connection.execute(
+          `UPDATE BIDS SET bid_status='WINNING'
+           WHERE bid_id=? AND auction_id=?`,
+          [winner.bid_id, auctionId]
+        );
+        await connection.execute(
+          `UPDATE BIDS SET bid_status='OUTBID'
+           WHERE auction_id=? AND bid_status='VALID' AND bid_id<>?`,
+          [auctionId, winner.bid_id]
+        );
+        await connection.execute(
           `INSERT INTO PAYMENTS
            (auction_id, buyer_id, amount, payment_method, payment_status)
            VALUES (?, ?, ?, 'CARD_SIMULATION', 'PENDING')`,
@@ -54,6 +64,17 @@ async function closeExpiredAuctions() {
             [sellerRows[0].seller_id, `Auction #${auctionId} has closed and a winner was selected.`]
           );
         }
+          await connection.execute(
+            `INSERT INTO NOTIFICATIONS (user_id,message,notification_type)
+             SELECT buyer_id, ?, 'OUTBID'
+             FROM BIDS WHERE auction_id=? AND bid_id<>? AND bid_status='OUTBID'
+             GROUP BY buyer_id`,
+            [`Auction #${auctionId} has ended and another buyer won.`, auctionId, winner.bid_id]
+          );
+          await connection.execute(
+            'INSERT INTO AUDIT_LOGS (user_id,action,entity_name,record_id) VALUES (NULL,?,?,?)',
+            ['AUCTION_CLOSED','AUCTIONS',String(auctionId)]
+          );
       } else {
         await connection.execute(
           `UPDATE AUCTIONS SET status = 'CLOSED', winner_bid_id = NULL
@@ -105,6 +126,15 @@ async function closeAuctionById(auctionId) {
         `UPDATE AUCTIONS SET status='CLOSED', winner_bid_id=?, current_highest_bid=?
          WHERE auction_id=?`,
         [winner.bid_id, winner.bid_amount, auctionId]
+      );
+      await connection.execute(
+        `UPDATE BIDS SET bid_status='WINNING' WHERE bid_id=? AND auction_id=?`,
+        [winner.bid_id, auctionId]
+      );
+      await connection.execute(
+        `UPDATE BIDS SET bid_status='OUTBID'
+         WHERE auction_id=? AND bid_status='VALID' AND bid_id<>?`,
+        [auctionId, winner.bid_id]
       );
       await connection.execute(
         `INSERT IGNORE INTO PAYMENTS
