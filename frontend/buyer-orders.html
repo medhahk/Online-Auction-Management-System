@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>My Orders - BidSphere</title><link rel="stylesheet" href="/css/styles.css"></head>
+<body>
+  <nav class="navbar" data-nav></nav>
+  <main class="container">
+    <h1>My Orders</h1>
+    <div class="search-bar">
+      <select id="orderFilter">
+        <option value="">All</option><option value="PENDING">Pending</option>
+        <option value="SUCCESSFUL">Paid</option><option value="FAILED">Failed</option>
+      </select>
+    </div>
+    <div id="orderMessage" class="message"></div>
+    <div class="table-wrap" id="orders"></div>
+  </main>
+  <script src="/js/api.js"></script>
+  <script>
+    BidSphere.navbar();
+    let payments = [];
+    function render() {
+      const filter = document.getElementById('orderFilter').value;
+      const rows = payments.filter(p => !filter || p.payment_status === filter);
+      document.getElementById('orders').innerHTML = `<table><thead><tr><th>Product</th><th>Amount</th><th>Status</th><th>Reference</th><th>Action</th></tr></thead><tbody>${rows.map(p => `<tr><td>${p.product_name}</td><td>Rs. ${Number(p.amount).toFixed(2)}</td><td>${p.payment_status}</td><td>${p.transaction_reference || '-'}</td><td>${p.payment_status==='SUCCESSFUL'?`<a class="btn secondary" href="/buyer/payment-success/${p.payment_id}">Receipt</a>`:`<a class="btn" href="/buyer/payment/${p.payment_id}">${p.payment_status==='FAILED'?'Retry':'Pay Now'}</a>`}</td></tr>`).join('') || '<tr><td colspan="5">No orders match this filter.</td></tr>'}</tbody></table>`;
+    }
+    async function load() {
+      const data = await BidSphere.request('/payments/my-payments');
+      payments = data.payments || [];
+      render();
+    }
+    document.getElementById('orderFilter').addEventListener('change', render);
+    load().catch(error => BidSphere.message(document.getElementById('orderMessage'), error.message));
+  </script>
+</body>
+</html>

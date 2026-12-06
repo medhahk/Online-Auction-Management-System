@@ -46,6 +46,18 @@ app.use(express.static(path.join(__dirname, '..', 'frontend')));
 app.get('/buyer/watchlist', (_req, res) => {
   res.sendFile(path.join(__dirname, '..', 'frontend', 'watchlist.html'));
 });
+app.get('/buyer/orders', (_req, res) => {
+  res.sendFile(path.join(__dirname, '..', 'frontend', 'buyer-orders.html'));
+});
+app.get('/notifications', (_req, res) => {
+  res.sendFile(path.join(__dirname, '..', 'frontend', 'notifications.html'));
+});
+app.get('/buyer/payment/:id', (req, res) => {
+  res.sendFile(path.join(__dirname, '..', 'frontend', 'buyer-payment.html'));
+});
+app.get('/buyer/payment-success/:id', (req, res) => {
+  res.sendFile(path.join(__dirname, '..', 'frontend', 'buyer-payment-success.html'));
+});
 app.get('*', (req, res, next) => {
   if (req.path.startsWith('/api/')) return next();
   res.sendFile(path.join(__dirname, '..', 'frontend', 'index.html'));

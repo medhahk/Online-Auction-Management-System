@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Checkout - BidSphere</title><link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+  <nav class="navbar" data-nav></nav>
+  <main class="payment-layout">
+    <section class="card payment-order">
+      <p class="eyebrow">AUCTION PAYMENT</p>
+      <h1>Congratulations! You won this auction.</h1>
+      <div id="paymentSummary">Loading payment details...</div>
+    </section>
+    <aside class="card payment-panel">
+      <h2>Complete Payment</h2>
+      <div id="paymentMessage" class="message"></div>
+      <form id="paymentForm">
+        <label for="paymentMethod">Payment method</label>
+        <select id="paymentMethod" name="paymentMethod" required>
+          <option value="UPI_SIMULATION">UPI Simulation</option>
+          <option value="CARD_SIMULATION">Card Simulation</option>
+          <option value="NETBANKING_SIMULATION">Net Banking Simulation</option>
+          <option value="WALLET_SIMULATION">Wallet Simulation</option>
+        </select>
+        <button class="btn payment-submit" type="submit">Confirm Simulated Payment</button>
+        <button class="btn secondary payment-failure" id="simulateFailure" type="button">Test Failed Payment</button>
+      </form>
+    </aside>
+  </main>
+  <script src="/js/api.js"></script>
+  <script>
+    BidSphere.navbar();
+    const paymentId = location.pathname.split('/').pop();
+    async function load() {
+      const data = await BidSphere.request(`/payments/${paymentId}`);
+      const p = data.payment;
+      document.getElementById('paymentSummary').innerHTML = `
+        ${p.image_url ? `<div class="payment-product-image" style="background-image:url('${p.image_url}')"></div>` : ''}
+        <h2>${p.product_name}</h2>
+        <p class="muted">Auction #${p.auction_id} | Seller: ${p.seller_name}</p>
+        <dl class="payment-details">
+          <div><dt>Payment status</dt><dd>${p.payment_status}</dd></div>
+          <div><dt>Payment reference</dt><dd>${p.transaction_reference || 'Not issued yet'}</dd></div>
+          <div><dt>Winner</dt><dd>${p.winner_name}</dd></div>
+        </dl>
+        <div class="payable-total"><span>Total payable</span><strong>Rs. ${Number(p.amount).toFixed(2)}</strong></div>`;
+    }
+    async function submit(simulateFailure) {
+      const message = document.getElementById('paymentMessage');
+      const paymentMethod = document.getElementById('paymentMethod').value;
+      try {
+        const data = await BidSphere.request(`/payments/${paymentId}/simulate`, {
+          method:'POST',
+          body:JSON.stringify({ paymentMethod, simulateFailure })
+        });
+        if (data.payment?.payment_status === 'SUCCESSFUL') {
+          window.location.href = `/buyer/payment-success/${paymentId}`;
+        }
+      } catch (error) {
+        BidSphere.message(message, error.message);
+      }
+    }
+    document.getElementById('paymentForm').addEventListener('submit', event => {
+      event.preventDefault();
+      submit(false);
+    });
+    document.getElementById('simulateFailure').addEventListener('click', () => submit(true));
+    load().catch(error => {
+      document.getElementById('paymentSummary').innerHTML = `<p class="message error">${error.message}</p>`;
+    });
+  </script>
+</body>
+</html>

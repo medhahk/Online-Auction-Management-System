@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Payment Successful - BidSphere</title><link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+  <nav class="navbar" data-nav></nav>
+  <main class="container payment-success-page">
+    <section class="card payment-success-card">
+      <div class="success-icon">✓</div>
+      <p class="eyebrow">PAYMENT CONFIRMED</p>
+      <h1>Payment Successful!</h1>
+      <div id="receipt">Loading receipt...</div>
+      <div class="receipt-actions">
+        <button class="btn" onclick="window.print()">Print Receipt</button>
+        <a class="btn secondary" href="/buyer-dashboard.html">Return to Dashboard</a>
+      </div>
+    </section>
+  </main>
+  <script src="/js/api.js"></script>
+  <script>
+    BidSphere.navbar();
+    const paymentId = location.pathname.split('/').pop();
+    BidSphere.request(`/payments/${paymentId}`).then(data => {
+      const p = data.payment;
+      if (p.payment_status !== 'SUCCESSFUL') {
+        window.location.href = `/buyer/payment/${paymentId}`;
+        return;
+      }
+      document.getElementById('receipt').innerHTML = `
+        <dl class="payment-details">
+          <div><dt>Product</dt><dd>${p.product_name}</dd></div>
+          <div><dt>Amount paid</dt><dd>Rs. ${Number(p.amount).toFixed(2)}</dd></div>
+          <div><dt>Transaction ID</dt><dd>${p.transaction_reference}</dd></div>
+          <div><dt>Payment date</dt><dd>${new Date(p.payment_date).toLocaleString()}</dd></div>
+          <div><dt>Seller</dt><dd>${p.seller_name}</dd></div>
+        </dl>`;
+    }).catch(error => {
+      document.getElementById('receipt').innerHTML = `<p class="message error">${error.message}</p>`;
+    });
+  </script>
+</body>
+</html>

@@ -31,7 +31,7 @@ window.BidSphere = (() => {
       : current?.role === 'SELLER'
         ? '<a href="/seller-dashboard.html">Dashboard</a>'
         : current?.role === 'BUYER'
-          ? '<a href="/buyer-dashboard.html">Dashboard</a><a href="/buyer/watchlist">♡ Watchlist</a>'
+          ? '<a href="/buyer-dashboard.html">Dashboard</a><a href="/buyer/watchlist">♡ Watchlist</a><a href="/notifications.html">Notifications</a>'
           : '<a href="/login.html">Login</a>';
     document.querySelectorAll('[data-nav]').forEach(el => {
       el.innerHTML = `
