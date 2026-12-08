@@ -117,4 +117,58 @@ async function profile(req, res, next) {
   }
 }
 
-module.exports = { register, login, logout, profile };
+async function changePassword(req, res, next) {
+  const { currentPassword, newPassword } = req.body;
+  if (typeof currentPassword !== 'string' || typeof newPassword !== 'string' || !currentPassword || !newPassword) {
+    return res.status(400).json({ success: false, message: 'Current and new passwords are required.' });
+  }
+  if (newPassword.length < 8) {
+    return res.status(400).json({ success: false, message: 'New password must be at least 8 characters.' });
+  }
+  if (Buffer.byteLength(newPassword, 'utf8') > 72) {
+    return res.status(400).json({ success: false, message: 'New password must not exceed 72 UTF-8 bytes.' });
+  }
+
+  let connection;
+  let transactionStarted = false;
+  try {
+    connection = await db.getConnection();
+    await connection.beginTransaction();
+    transactionStarted = true;
+    const [rows] = await connection.execute(
+      'SELECT password_hash FROM USERS WHERE user_id = ? FOR UPDATE',
+      [req.user.userId]
+    );
+    if (!rows.length || !(await bcrypt.compare(currentPassword, rows[0].password_hash))) {
+      await connection.rollback();
+      transactionStarted = false;
+      return res.status(401).json({ success: false, message: 'Current password is incorrect.' });
+    }
+
+    const passwordHash = await bcrypt.hash(newPassword, 12);
+    await connection.execute(
+      'UPDATE USERS SET password_hash = ? WHERE user_id = ?',
+      [passwordHash, req.user.userId]
+    );
+    await connection.execute(
+      'INSERT INTO AUDIT_LOGS (user_id, action, entity_name, record_id) VALUES (?, ?, ?, ?)',
+      [req.user.userId, 'CHANGE_PASSWORD', 'USERS', String(req.user.userId)]
+    );
+    await connection.commit();
+    transactionStarted = false;
+    return res.json({ success: true, message: 'Password changed successfully.' });
+  } catch (error) {
+    if (transactionStarted) {
+      try {
+        await connection.rollback();
+      } catch (rollbackError) {
+        return next(rollbackError);
+      }
+    }
+    return next(error);
+  } finally {
+    if (connection) connection.release();
+  }
+}
+
+module.exports = { register, login, logout, profile, changePassword };

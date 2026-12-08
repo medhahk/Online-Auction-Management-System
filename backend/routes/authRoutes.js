@@ -18,5 +18,6 @@ router.post('/login', authController.login);
 router.post('/logout', authenticate, authController.logout);
 router.get('/profile', authenticate, authController.profile);
 router.get('/me', authenticate, authController.profile);
+router.post('/change-password', authenticate, authController.changePassword);
 
 module.exports = router;

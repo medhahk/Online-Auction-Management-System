@@ -39,6 +39,7 @@ window.BidSphere = (() => {
         <div class="nav-links">
           <a href="/auctions.html">Auctions</a>
           ${roleLink}
+          ${current ? '<a href="/profile.html">My Profile</a>' : ''}
           ${current ? `<button class="btn secondary" id="logoutButton">Logout</button>` : '<a href="/register.html">Register</a>'}
         </div>`;
     });
