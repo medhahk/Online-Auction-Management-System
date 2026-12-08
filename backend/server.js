@@ -69,6 +69,7 @@ const sellerPages = {
   '/seller/results': 'seller-results.html',
   '/seller/orders': 'seller-orders.html',
   '/seller/analytics': 'seller-analytics.html',
+  '/seller/settings': 'seller-settings.html',
   '/seller/store-profile': 'seller-store.html',
   '/seller/notifications': 'seller-notifications.html'
 };

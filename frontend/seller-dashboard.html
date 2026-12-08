@@ -10,14 +10,16 @@
     (async () => {
       try {
         const data = await SellerStudio.load('/seller/dashboard');
+        const storeData = await BidSphere.request('/seller/store-profile');
         const s = data.statistics;
+        const store = storeData.store;
         const products = data.recentProducts.map(p => `<tr><td>${SellerStudio.image(p.image_url,p.product_name)}</td><td>${SellerStudio.escape(p.product_name)}</td><td>${SellerStudio.escape(p.category_name)}</td><td>${SellerStudio.escape(p.approval_status)}</td></tr>`).join('');
         const auctions = data.activeAuctions.map(a => `<tr><td>${SellerStudio.escape(a.product_name)}</td><td>${SellerStudio.escape(a.status)}</td><td>${SellerStudio.money(a.current_highest_bid)}</td><td>${SellerStudio.escape(a.bid_count)}</td><td>${SellerStudio.date(a.end_time)}</td></tr>`).join('');
         const bids = data.recentBids.map(b => `<tr><td>${SellerStudio.escape(b.product_name)}</td><td>${SellerStudio.escape(b.bidder_display)}</td><td>${SellerStudio.money(b.bid_amount)}</td><td>${SellerStudio.date(b.bid_time)}</td></tr>`).join('');
         const orders = data.recentOrders.map(o => `<tr><td>${SellerStudio.escape(o.product_name)}</td><td>${SellerStudio.money(o.amount)}</td><td>${SellerStudio.escape(o.payment_status)}</td><td>${SellerStudio.escape(o.fulfillment_status)}</td></tr>`).join('');
         const notifications = data.notifications.map(n => `<li>${SellerStudio.escape(n.message)} <small>${SellerStudio.date(n.created_at)}</small></li>`).join('');
         SellerStudio.setContent(`
-          <section class="welcome-card"><div><p class="eyebrow">YOUR SELLER BUSINESS</p><h2>Welcome, ${SellerStudio.escape(BidSphere.user().username)}</h2><p class="muted">Track your listings, auctions, orders and store performance.</p></div><div class="seller-quick-actions"><a class="btn secondary" href="/add-product.html">Add Product</a> <a class="btn" href="/seller-create-auction.html">Create Auction</a></div></section>
+          <section class="welcome-card"><div><p class="eyebrow">YOUR SELLER BUSINESS</p><h2>Welcome, ${SellerStudio.escape(store.business_name || BidSphere.user().username)}</h2><p class="muted">${SellerStudio.escape(store.verification_status)} seller account | Track your listings, auctions, orders and store performance.</p></div><div class="seller-quick-actions"><a class="btn secondary" href="/add-product.html">Add Product</a> <a class="btn" href="/seller-create-auction.html">Create Auction</a></div></section>
           <div class="seller-stats">
             ${SellerStudio.stat('Total products',s.total_products)}
             ${SellerStudio.stat('Published products',s.published_products)}

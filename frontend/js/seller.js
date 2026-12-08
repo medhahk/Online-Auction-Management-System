@@ -11,7 +11,7 @@ window.SellerStudio = (() => {
     ['analytics', 'Sales Analytics', '/seller-analytics.html'],
     ['notifications', 'Notifications', '/seller-notifications.html'],
     ['store', 'Store Profile', '/seller-store.html'],
-    ['settings', 'Settings', '/profile.html']
+    ['settings', 'Settings', '/seller-settings.html']
   ];
 
   function escape(value) {

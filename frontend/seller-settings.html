@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Seller Settings - BidSphere</title><link rel="stylesheet" href="/css/styles.css"></head>
+<body>
+  <nav class="navbar" data-nav></nav><main data-seller-root></main>
+  <script src="/js/api.js"></script><script src="/js/seller.js"></script>
+  <script>
+    SellerStudio.setup('settings', 'Settings');
+    SellerStudio.setContent(`<section class="seller-panel">
+      <h2>Change your password</h2>
+      <p class="muted">For security, confirm your current password before choosing a new one.</p>
+      <form id="sellerPasswordForm">
+        <div class="seller-form-grid">
+          <div class="form-group wide"><label for="currentPassword">Current password</label><input id="currentPassword" name="currentPassword" type="password" autocomplete="current-password" required></div>
+          <div class="form-group"><label for="newPassword">New password</label><input id="newPassword" name="newPassword" type="password" minlength="8" autocomplete="new-password" required></div>
+          <div class="form-group"><label for="confirmPassword">Confirm new password</label><input id="confirmPassword" name="confirmPassword" type="password" minlength="8" autocomplete="new-password" required></div>
+        </div>
+        <div id="passwordMessage" class="message" aria-live="polite"></div>
+        <button class="btn" type="submit">Update password</button>
+      </form></section>`);
+    document.getElementById('sellerPasswordForm').addEventListener('submit', async event => {
+      event.preventDefault();
+      const form = event.currentTarget;
+      const values = new FormData(form);
+      const message = document.getElementById('passwordMessage');
+      if (values.get('newPassword') !== values.get('confirmPassword')) {
+        BidSphere.message(message, 'New passwords do not match.');
+        return;
+      }
+      try {
+        const result = await BidSphere.request('/auth/change-password', {
+          method: 'POST',
+          body: JSON.stringify({
+            currentPassword: values.get('currentPassword'),
+            newPassword: values.get('newPassword')
+          })
+        });
+        form.reset();
+        BidSphere.message(message, result.message, 'success');
+      } catch (error) {
+        BidSphere.message(message, error.message);
+      }
+    });
+  </script>
+</body>
+</html>
