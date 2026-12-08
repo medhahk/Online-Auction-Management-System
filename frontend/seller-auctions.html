@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>My Auctions - BidSphere</title><link rel="stylesheet" href="/css/styles.css"></head>
+<body>
+  <nav class="navbar" data-nav></nav><main data-seller-root></main>
+  <script src="/js/api.js"></script><script src="/js/seller.js"></script>
+  <script>
+    SellerStudio.setup('auctions', 'My Auctions');
+    let offset = 0;
+    async function loadAuctions(append) {
+      const status = document.getElementById('auctionStatus')?.value || '';
+      const search = document.getElementById('auctionSearch')?.value || '';
+      const data = await SellerStudio.load(`/seller/auctions?limit=25&offset=${offset}&status=${encodeURIComponent(status)}&search=${encodeURIComponent(search)}`);
+      const rows = data.auctions.map(a => `<tr><td>${SellerStudio.image(a.image_url,a.product_name)}</td><td><strong>${SellerStudio.escape(a.product_name)}</strong><br><small>#${a.auction_id}</small></td><td>${SellerStudio.escape(a.status)}</td><td>${SellerStudio.money(a.starting_price)}</td><td>${SellerStudio.money(a.current_highest_bid)}</td><td>${SellerStudio.escape(a.bid_count)}</td><td>${SellerStudio.date(a.start_time)}<br>${SellerStudio.date(a.end_time)}</td><td>${SellerStudio.escape(a.winner_display || '—')}<br>${SellerStudio.escape(a.payment_status || '—')}</td><td>${a.status === 'UPCOMING' && Number(a.bid_count) === 0 ? `<button class="btn danger" data-cancel="${a.auction_id}">Cancel</button>` : ''}<a class="btn secondary" href="/seller-live-bids.html?auctionId=${a.auction_id}">Bids</a><a class="btn" href="/auction-details.html?id=${a.auction_id}">View</a></td></tr>`).join('');
+      const body = document.getElementById('auctionRows');
+      if (append && body) body.insertAdjacentHTML('beforeend', rows);
+      else if (body) body.innerHTML = rows || '<tr><td colspan="9">No auctions match this filter.</td></tr>';
+      document.getElementById('auctionCount').textContent = `${data.pagination.total} auction${data.pagination.total === 1 ? '' : 's'}`;
+      document.getElementById('auctionMore').hidden = offset + data.pagination.limit >= data.pagination.total;
+      document.querySelectorAll('[data-cancel]').forEach(button => button.onclick = async () => {
+        if (!window.confirm('Cancel this upcoming auction? This cannot be undone.')) return;
+        try {
+          const result = await BidSphere.request(`/seller/auctions/${button.dataset.cancel}/cancel`, { method: 'POST' });
+          SellerStudio.toast(result.message);
+          offset = 0;
+          await loadAuctions(false);
+        } catch (error) { SellerStudio.toast(error.message, 'error'); }
+      });
+    }
+    (async () => {
+      try {
+        SellerStudio.setContent(`<section class="seller-panel"><div class="seller-panel-heading"><h2>All auction activity</h2><a class="btn" href="/seller-create-auction.html">Create Auction</a></div>
+          <div class="seller-tabs">
+            ${[['','All'],['UPCOMING','Upcoming'],['LIVE','Live'],['CLOSED','Completed'],['UNSOLD','Unsold'],['CANCELLED','Cancelled']].map(([value,label]) => `<button type="button" class="seller-tab" data-filter="${value}">${label}</button>`).join('')}
+          </div>
+          <div class="seller-toolbar"><input id="auctionSearch" type="search" placeholder="Search product or auction ID"><select id="auctionStatus"><option value="">All statuses</option><option value="UPCOMING">Upcoming</option><option value="LIVE">Live</option><option value="CLOSED">Completed</option><option value="UNSOLD">Unsold</option><option value="CANCELLED">Cancelled</option></select><span id="auctionCount" class="muted"></span></div>
+          <div class="seller-table-wrap"><table class="seller-table"><thead><tr><th>Image</th><th>Auction</th><th>Status</th><th>Starting</th><th>Current</th><th>Bids</th><th>Schedule</th><th>Winner / payment</th><th>Actions</th></tr></thead><tbody id="auctionRows"></tbody></table></div>
+          <button id="auctionMore" class="btn secondary" hidden>Load more</button></section>`);
+        document.querySelectorAll('[data-filter]').forEach(button => button.addEventListener('click', () => {
+          document.getElementById('auctionStatus').value = button.dataset.filter;
+          offset = 0;
+          loadAuctions(false);
+        }));
+        document.getElementById('auctionStatus').addEventListener('change', () => { offset = 0; loadAuctions(false); });
+        document.getElementById('auctionSearch').addEventListener('input', () => { offset = 0; loadAuctions(false); });
+        document.getElementById('auctionMore').addEventListener('click', () => { offset += 25; loadAuctions(true); });
+        await loadAuctions(false);
+      } catch (_error) {}
+    })();
+  </script>
+</body>
+</html>

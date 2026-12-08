@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sales Analytics - BidSphere</title><link rel="stylesheet" href="/css/styles.css"></head>
+<body>
+  <nav class="navbar" data-nav></nav><main data-seller-root></main>
+  <script src="/vendor/chart.umd.js"></script><script src="/js/api.js"></script><script src="/js/seller.js"></script>
+  <script>
+    SellerStudio.setup('analytics', 'Sales Analytics');
+    let charts = [];
+    async function loadAnalytics() {
+      const from = document.getElementById('analyticsFrom')?.value || '';
+      const to = document.getElementById('analyticsTo')?.value || '';
+      const query = from && to ? `?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}` : '';
+      const data = await BidSphere.request(`/seller/analytics${query}`);
+      const s = data.summary;
+      charts.forEach(chart => chart.destroy());
+      charts = [];
+      const paymentRows = data.paymentSummary.map(p => `<tr><td>${SellerStudio.escape(p.payment_status)}</td><td>${SellerStudio.escape(p.total)}</td><td>${SellerStudio.money(p.amount)}</td></tr>`).join('');
+      SellerStudio.setContent(`<section class="seller-panel"><div class="seller-panel-heading"><h2>Performance reporting</h2></div>
+        <div class="seller-toolbar"><label>From <input id="analyticsFrom" type="date" value="${SellerStudio.escape(from)}"></label><label>To <input id="analyticsTo" type="date" value="${SellerStudio.escape(to)}"></label><button id="applyAnalytics" class="btn">Apply dates</button><button id="clearAnalytics" class="btn secondary">Clear</button></div>
+        <p class="muted">All metrics come from your products, auctions, bids and payment records in MySQL. Winning bid value is not a payout.</p></section>
+        <div class="seller-stats">
+          ${SellerStudio.stat('Products listed',s.total_products)}
+          ${SellerStudio.stat('Auctions created',s.total_auctions)}
+          ${SellerStudio.stat('Active auctions',s.active_auctions)}
+          ${SellerStudio.stat('Upcoming auctions',s.upcoming_auctions)}
+          ${SellerStudio.stat('Completed auctions',s.completed_auctions)}
+          ${SellerStudio.stat('Sold',s.sold_auctions)}
+          ${SellerStudio.stat('Unsold',s.unsold_auctions)}
+          ${SellerStudio.stat('Bids received',s.total_bids)}
+          ${SellerStudio.stat('Average bids / auction',Number(s.average_bids || 0).toFixed(1))}
+          ${SellerStudio.stat('Highest winning bid',SellerStudio.money(s.highest_winning_bid))}
+          ${SellerStudio.stat('Total winning bid value',SellerStudio.money(s.total_winning_bid_value))}
+          ${SellerStudio.stat('Successful simulated payments',data.paymentSummary.find(p => p.payment_status === 'SUCCESSFUL')?.total || 0)}
+          ${SellerStudio.stat('Pending payments',data.paymentSummary.find(p => p.payment_status === 'PENDING')?.total || 0)}
+        </div>
+        <div class="seller-analytics-grid">
+          <section class="seller-panel"><h2>Auctions created over time</h2><canvas id="auctionsChart" class="seller-chart-canvas"></canvas></section>
+          <section class="seller-panel"><h2>Bids received over time</h2><canvas id="bidsChart" class="seller-chart-canvas"></canvas></section>
+          <section class="seller-panel"><h2>Sold versus unsold</h2><canvas id="soldChart" class="seller-chart-canvas"></canvas></section>
+          <section class="seller-panel"><h2>Auction performance by category</h2><canvas id="categoryChart" class="seller-chart-canvas"></canvas></section>
+          <section class="seller-panel"><h2>Monthly winning bid value</h2><canvas id="valueChart" class="seller-chart-canvas"></canvas></section>
+          <section class="seller-panel"><h2>Payment status distribution</h2><canvas id="paymentsChart" class="seller-chart-canvas"></canvas>${SellerStudio.table(['Payment status','Orders','Amount'],paymentRows,'No payments recorded.')}</section>
+        </div>`);
+      const monthLabels = data.monthly.map(row => row.month);
+      const categoryLabels = data.categories.map(row => row.category_name);
+      const paymentLabels = data.paymentSummary.map(row => row.payment_status);
+      const palette = ['#1f6feb','#f4b942','#1b873a','#d9534f','#8263b5'];
+      const common = { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } } };
+      charts = [
+        new Chart(document.getElementById('auctionsChart'), { type: 'line', data: { labels: monthLabels, datasets: [{ label: 'Auctions', data: data.monthly.map(row => Number(row.auctions)), borderColor: palette[0], tension: .25 }] }, options: common }),
+        new Chart(document.getElementById('bidsChart'), { type: 'line', data: { labels: monthLabels, datasets: [{ label: 'Bids', data: data.monthly.map(row => Number(row.bid_count)), borderColor: palette[1], tension: .25 }] }, options: common }),
+        new Chart(document.getElementById('soldChart'), { type: 'doughnut', data: { labels: ['Sold','Unsold'], datasets: [{ data: [Number(s.sold_auctions), Number(s.unsold_auctions)], backgroundColor: [palette[2],palette[3]] }] }, options: common }),
+        new Chart(document.getElementById('categoryChart'), { type: 'bar', data: { labels: categoryLabels, datasets: [{ label: 'Auctions', data: data.categories.map(row => Number(row.auctions)), backgroundColor: palette[0] },{ label: 'Sold', data: data.categories.map(row => Number(row.sold)), backgroundColor: palette[2] }] }, options: common }),
+        new Chart(document.getElementById('valueChart'), { type: 'line', data: { labels: monthLabels, datasets: [{ label: 'Winning bid value (Rs.)', data: data.monthly.map(row => Number(row.winning_value)), borderColor: palette[4], tension: .25 }] }, options: common }),
+        new Chart(document.getElementById('paymentsChart'), { type: 'doughnut', data: { labels: paymentLabels, datasets: [{ data: data.paymentSummary.map(row => Number(row.total)), backgroundColor: palette }] }, options: common })
+      ];
+      document.getElementById('applyAnalytics').addEventListener('click', () => loadAnalytics().catch(error => SellerStudio.toast(error.message, 'error')));
+      document.getElementById('clearAnalytics').addEventListener('click', () => { document.getElementById('analyticsFrom').value = ''; document.getElementById('analyticsTo').value = ''; loadAnalytics().catch(error => SellerStudio.toast(error.message, 'error')); });
+    }
+    (async () => {
+      try {
+        SellerStudio.setContent('<section class="seller-panel"><div class="seller-loading">Loading sales data…</div></section>');
+        await loadAnalytics();
+      } catch (error) { SellerStudio.toast(error.message, 'error'); }
+    })();
+  </script>
+</body>
+</html>

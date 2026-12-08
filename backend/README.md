@@ -46,6 +46,27 @@ Start MySQL 8+ in MySQL Workbench or Windows Services. Then execute:
 
 Run the database test again after setup.
 
+### Seller Studio upgrade
+
+After applying the existing schema, apply `database/migrations/2026-12-08-seller-studio.sql` once to add store/product details, fulfillment status, and notification links without dropping existing data. The seller order screens use existing winning-auction payment rows; no duplicate orders table is required. Payments are simulated, and do not transfer real funds.
+
+The seller workspace is available at `http://localhost:5000/seller`. Seller API routes under `/api/seller` require a seller JWT and are scoped to the authenticated seller. The API includes dashboard, products, eligible auction products, auctions, live bids, results, orders and fulfillment, analytics, store profile, and notifications. Use the existing seller account login; new products remain pending administrator approval before they can be auctioned.
+
+## Password changes
+
+Admin and seller accounts can change their password from **My Profile** while signed in. The backend requires the current password, enforces an 8-character minimum, stores a bcrypt hash, and records the change in `AUDIT_LOGS`.
+
+The endpoint is `POST /api/auth/change-password` and requires a Bearer token:
+
+```json
+{
+  "currentPassword": "your current password",
+  "newPassword": "your new password"
+}
+```
+
+Forgot-password recovery is not enabled; it requires a verified email-delivery flow.
+
 ## Troubleshooting
 
 ### ECONNREFUSED

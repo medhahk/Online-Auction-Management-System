@@ -33,14 +33,14 @@ async function processPayment(req, res, next) {
     await connection.execute(
       `UPDATE PAYMENTS
        SET payment_method = ?, payment_status = 'SUCCESSFUL',
-           payment_date = NOW(), transaction_reference = ?
+           fulfillment_status = 'PAID', payment_date = NOW(), transaction_reference = ?
        WHERE payment_id = ?`,
       [paymentMethod, transactionReference, payment.payment_id]
     );
     await connection.execute(
-      `INSERT INTO NOTIFICATIONS (user_id, message, notification_type)
-       VALUES (?, ?, 'PAYMENT_SUCCESS')`,
-      [req.user.userId, `Payment ${transactionReference} was recorded successfully.`]
+      `INSERT INTO NOTIFICATIONS (user_id,message,notification_type,related_auction_id,related_payment_id)
+       VALUES (?, ?, 'PAYMENT_SUCCESS', ?, ?)`,
+      [req.user.userId, `Payment ${transactionReference} was recorded successfully.`, payment.auction_id, payment.payment_id]
     );
     const [sellerRows] = await connection.execute(
       `SELECT p.seller_id
@@ -52,9 +52,9 @@ async function processPayment(req, res, next) {
     );
     if (sellerRows.length) {
       await connection.execute(
-        `INSERT INTO NOTIFICATIONS (user_id,message,notification_type)
-         VALUES (?, ?, 'PAYMENT_SUCCESS')`,
-        [sellerRows[0].seller_id, `Payment ${transactionReference} was received for auction #${payment.auction_id}.`]
+        `INSERT INTO NOTIFICATIONS (user_id,message,notification_type,related_auction_id,related_payment_id)
+         VALUES (?, ?, 'PAYMENT_SUCCESS', ?, ?)`,
+        [sellerRows[0].seller_id, `Payment ${transactionReference} was received for auction #${payment.auction_id}.`, payment.auction_id, payment.payment_id]
       );
     }
     await connection.execute(
@@ -145,9 +145,9 @@ async function processPaymentById(req, res, next) {
         [paymentMethod, payment.payment_id]
       );
       await connection.execute(
-        `INSERT INTO NOTIFICATIONS (user_id,message,notification_type)
-         VALUES (?, ?, 'PAYMENT_FAILED')`,
-        [req.user.userId, `Payment for auction #${payment.auction_id} failed. You can retry.`]
+        `INSERT INTO NOTIFICATIONS (user_id,message,notification_type,related_auction_id,related_payment_id)
+         VALUES (?, ?, 'PAYMENT_FAILED', ?, ?)`,
+        [req.user.userId, `Payment for auction #${payment.auction_id} failed. You can retry.`, payment.auction_id, payment.payment_id]
       );
       await connection.execute(
         'INSERT INTO AUDIT_LOGS (user_id,action,entity_name,record_id) VALUES (?,?,?,?)',
@@ -158,15 +158,27 @@ async function processPaymentById(req, res, next) {
     }
     const transactionReference = `SIM-${Date.now()}-${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
     await connection.execute(
-      `UPDATE PAYMENTS SET payment_method=?, payment_status='SUCCESSFUL',
+      `UPDATE PAYMENTS SET payment_method=?, payment_status='SUCCESSFUL', fulfillment_status='PAID',
        payment_date=NOW(), transaction_reference=? WHERE payment_id=?`,
       [paymentMethod, transactionReference, payment.payment_id]
     );
     await connection.execute(
-      `INSERT INTO NOTIFICATIONS (user_id,message,notification_type)
-       VALUES (?, ?, 'PAYMENT_SUCCESS')`,
-      [req.user.userId, `Payment ${transactionReference} was recorded successfully.`]
+      `INSERT INTO NOTIFICATIONS (user_id,message,notification_type,related_auction_id,related_payment_id)
+       VALUES (?, ?, 'PAYMENT_SUCCESS', ?, ?)`,
+      [req.user.userId, `Payment ${transactionReference} was recorded successfully.`, payment.auction_id, payment.payment_id]
     );
+    const [sellerRows] = await connection.execute(
+      `SELECT p.seller_id FROM AUCTIONS a JOIN PRODUCTS p ON p.product_id=a.product_id
+       WHERE a.auction_id=?`,
+      [payment.auction_id]
+    );
+    if (sellerRows.length) {
+      await connection.execute(
+        `INSERT INTO NOTIFICATIONS (user_id,message,notification_type,related_auction_id,related_payment_id)
+         VALUES (?,?,'PAYMENT_SUCCESS',?,?)`,
+        [sellerRows[0].seller_id, `Payment was received for auction #${payment.auction_id}.`, payment.auction_id, payment.payment_id]
+      );
+    }
     await connection.execute(
       'INSERT INTO AUDIT_LOGS (user_id,action,entity_name,record_id) VALUES (?,?,?,?)',
       [req.user.userId,'PAYMENT_SUCCESS','PAYMENTS',String(payment.payment_id)]

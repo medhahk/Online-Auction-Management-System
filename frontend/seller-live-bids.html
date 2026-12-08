@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Live Bids - BidSphere</title><link rel="stylesheet" href="/css/styles.css"></head>
+<body>
+  <nav class="navbar" data-nav></nav><main data-seller-root></main>
+  <script src="/js/api.js"></script><script src="/js/seller.js"></script>
+  <script>
+    SellerStudio.setup('live-bids', 'Live Bids');
+    let timer;
+    (async () => {
+      try {
+        const selectedAuction = new URLSearchParams(location.search).get('auctionId') || '';
+        SellerStudio.setContent(`<section class="seller-panel"><div class="seller-panel-heading"><h2>Live bid activity</h2><span id="lastRefresh" class="muted"></span></div>
+          <div class="seller-toolbar"><input id="auctionFilter" type="number" min="1" placeholder="Filter by auction ID" value="${SellerStudio.escape(selectedAuction)}"><button id="refreshBids" class="btn secondary">Refresh</button></div>
+          <div class="seller-table-wrap"><table class="seller-table"><thead><tr><th>Product / auction</th><th>Bidder</th><th>Amount</th><th>Current high</th><th>Bid status</th><th>Received</th><th>Auction ends</th></tr></thead><tbody id="liveBidRows"></tbody></table></div>
+          <p class="muted">Automatically refreshes every 20 seconds. Bidder names are masked; sellers cannot modify bids.</p></section>`);
+        async function refresh() {
+          try {
+            const auctionId = document.getElementById('auctionFilter').value;
+            const data = await BidSphere.request(`/seller/live-bids?limit=100${auctionId ? `&auctionId=${encodeURIComponent(auctionId)}` : ''}`);
+            document.getElementById('liveBidRows').innerHTML = data.bids.map(b => `<tr><td>${SellerStudio.escape(b.product_name)}<br><small>#${b.auction_id}</small></td><td>${SellerStudio.escape(b.bidder_display)}</td><td><strong>${SellerStudio.money(b.bid_amount)}</strong></td><td>${SellerStudio.money(b.current_highest_bid)}</td><td>${SellerStudio.escape(b.bid_status)}</td><td>${SellerStudio.date(b.bid_time)}</td><td>${SellerStudio.date(b.end_time)}</td></tr>`).join('') || '<tr><td colspan="7">No bids on your active auctions yet.</td></tr>';
+            document.getElementById('lastRefresh').textContent = `Updated ${new Date().toLocaleTimeString()}`;
+          } catch (error) {
+            BidSphere.message(document.getElementById('sellerAlert'), error.message);
+          }
+        }
+        document.getElementById('refreshBids').addEventListener('click', refresh);
+        document.getElementById('auctionFilter').addEventListener('change', refresh);
+        await refresh();
+        timer = window.setInterval(refresh, 20000);
+        window.addEventListener('beforeunload', () => window.clearInterval(timer), { once: true });
+      } catch (_error) {}
+    })();
+  </script>
+</body>
+</html>

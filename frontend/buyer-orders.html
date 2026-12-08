@@ -21,7 +21,7 @@
     function render() {
       const filter = document.getElementById('orderFilter').value;
       const rows = payments.filter(p => !filter || p.payment_status === filter);
-      document.getElementById('orders').innerHTML = `<table><thead><tr><th>Product</th><th>Amount</th><th>Status</th><th>Reference</th><th>Action</th></tr></thead><tbody>${rows.map(p => `<tr><td>${p.product_name}</td><td>Rs. ${Number(p.amount).toFixed(2)}</td><td>${p.payment_status}</td><td>${p.transaction_reference || '-'}</td><td>${p.payment_status==='SUCCESSFUL'?`<a class="btn secondary" href="/buyer/payment-success/${p.payment_id}">Receipt</a>`:`<a class="btn" href="/buyer/payment/${p.payment_id}">${p.payment_status==='FAILED'?'Retry':'Pay Now'}</a>`}</td></tr>`).join('') || '<tr><td colspan="5">No orders match this filter.</td></tr>'}</tbody></table>`;
+      document.getElementById('orders').innerHTML = `<table><thead><tr><th>Product</th><th>Amount</th><th>Status</th><th>Fulfillment</th><th>Reference</th><th>Action</th></tr></thead><tbody>${rows.map(p => `<tr><td>${p.product_name}</td><td>Rs. ${Number(p.amount).toFixed(2)}</td><td>${p.payment_status}</td><td>${p.fulfillment_status || 'AWAITING_PAYMENT'}</td><td>${p.transaction_reference || '-'}</td><td>${p.payment_status==='SUCCESSFUL'?`<a class="btn secondary" href="/buyer/payment-success/${p.payment_id}">Receipt</a>`:`<a class="btn" href="/buyer/payment/${p.payment_id}">${p.payment_status==='FAILED'?'Retry':'Pay Now'}</a>`}</td></tr>`).join('') || '<tr><td colspan="6">No orders match this filter.</td></tr>'}</tbody></table>`;
     }
     async function load() {
       const data = await BidSphere.request('/payments/my-payments');

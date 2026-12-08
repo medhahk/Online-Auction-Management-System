@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Create Auction - BidSphere</title><link rel="stylesheet" href="/css/styles.css"></head>
+<body>
+  <nav class="navbar" data-nav></nav><main data-seller-root></main>
+  <script src="/js/api.js"></script><script src="/js/seller.js"></script>
+  <script>
+    SellerStudio.setup('create-auction', 'Create Auction');
+    (async () => {
+      try {
+        const data = await BidSphere.request('/seller/products/eligible');
+        SellerStudio.setContent(`<section class="seller-panel"><h2>Schedule a product auction</h2>
+          <p class="muted">Only approved products without an existing auction are eligible. Prices begin at the product's listing price; reserve and buy-now prices are not supported by this database.</p>
+          <div class="seller-steps"><span class="active">1 Product</span><span>2 Pricing</span><span>3 Schedule</span><span>4 Review</span></div>
+          <form id="auctionWizard">
+            <section class="seller-step" data-step="0"><div class="form-group"><label for="productId">Select product</label><select id="productId" required><option value="">Choose an approved product</option>${data.products.map(p => `<option value="${p.product_id}">${SellerStudio.escape(p.product_name)} · ${SellerStudio.escape(p.category_name)} · ${SellerStudio.escape(p.product_condition)}</option>`).join('')}</select></div><div id="selectedProduct" class="seller-preview-card"></div><button class="btn" type="button" data-next>Continue</button></section>
+            <section class="seller-step" data-step="1" hidden><div class="form-group"><label for="increment">Minimum bid increment (Rs.)</label><input id="increment" type="number" min="0.01" step="0.01" value="100" required></div><p class="muted">Starting price comes from the approved product listing.</p><button class="btn secondary" type="button" data-back>Back</button> <button class="btn" type="button" data-next>Continue</button></section>
+            <section class="seller-step" data-step="2" hidden><div class="seller-form-grid"><div class="form-group"><label for="startTime">Start date & time</label><input id="startTime" type="datetime-local" required></div><div class="form-group"><label for="endTime">End date & time</label><input id="endTime" type="datetime-local" required></div></div><p class="muted">Start must be in the future; auction duration is 5 minutes to 30 days.</p><button class="btn secondary" type="button" data-back>Back</button> <button class="btn" type="button" data-next>Preview</button></section>
+            <section class="seller-step" data-step="3" hidden><div id="auctionPreview" class="seller-preview-card"></div><button class="btn secondary" type="button" data-back>Back</button> <button class="btn" type="submit">Publish auction</button></section>
+          </form>
+          <div id="auctionMessage" class="message" aria-live="polite"></div></section>`);
+
+        const form = document.getElementById('auctionWizard');
+        const steps = Array.from(form.querySelectorAll('.seller-step'));
+        const indicators = document.querySelectorAll('.seller-steps span');
+        const productSelect = document.getElementById('productId');
+        const productById = new Map(data.products.map(p => [String(p.product_id), p]));
+        let current = 0;
+        function showStep(index) {
+          current = index;
+          steps.forEach((step, position) => step.hidden = position !== index);
+          indicators.forEach((indicator, position) => indicator.classList.toggle('active', position <= index));
+        }
+        productSelect.addEventListener('change', () => {
+          const p = productById.get(productSelect.value);
+          document.getElementById('selectedProduct').innerHTML = p
+            ? `${SellerStudio.image(p.image_url,p.product_name)}<strong>${SellerStudio.escape(p.product_name)}</strong><span>${SellerStudio.escape(p.category_name)} · ${SellerStudio.escape(p.product_condition)} · Starting ${SellerStudio.money(p.starting_price)}</span>`
+            : '';
+        });
+        form.querySelectorAll('[data-next]').forEach(button => button.addEventListener('click', () => {
+          if (current === 0 && !productSelect.value) {
+            productSelect.reportValidity();
+            return;
+          }
+          if (current === 1 && (!Number(document.getElementById('increment').value) || Number(document.getElementById('increment').value) <= 0)) {
+            document.getElementById('increment').reportValidity();
+            return;
+          }
+          if (current === 2) {
+            const start = new Date(document.getElementById('startTime').value);
+            const end = new Date(document.getElementById('endTime').value);
+            if (!document.getElementById('startTime').reportValidity() || !document.getElementById('endTime').reportValidity()) return;
+            if (start <= new Date() || end <= start) {
+              BidSphere.message(document.getElementById('auctionMessage'), 'Choose a future start and an end after the start.');
+              return;
+            }
+            const p = productById.get(productSelect.value);
+            document.getElementById('auctionPreview').innerHTML = `<h3>Final auction preview</h3>${SellerStudio.image(p.image_url,p.product_name)}<p><strong>${SellerStudio.escape(p.product_name)}</strong> · ${SellerStudio.escape(p.category_name)}</p><p>Starting price: ${SellerStudio.money(p.starting_price)}</p><p>Minimum increment: ${SellerStudio.money(document.getElementById('increment').value)}</p><p>Starts: ${SellerStudio.date(start)}</p><p>Ends: ${SellerStudio.date(end)}</p>`;
+          }
+          BidSphere.message(document.getElementById('auctionMessage'), '');
+          showStep(current + 1);
+        }));
+        form.querySelectorAll('[data-back]').forEach(button => button.addEventListener('click', () => showStep(current - 1)));
+        form.addEventListener('submit', async event => {
+          event.preventDefault();
+          const p = productById.get(productSelect.value);
+          try {
+            const result = await BidSphere.request('/seller/auctions', {
+              method: 'POST',
+              body: JSON.stringify({
+                productId: p.product_id,
+                minimumBidIncrement: document.getElementById('increment').value,
+                startTime: new Date(document.getElementById('startTime').value).toISOString(),
+                endTime: new Date(document.getElementById('endTime').value).toISOString()
+              })
+            });
+            SellerStudio.toast(result.message);
+            window.location.assign('/seller-auctions.html');
+          } catch (error) {
+            BidSphere.message(document.getElementById('auctionMessage'), error.message);
+          }
+        });
+      } catch (_error) {}
+    })();
+  </script>
+</body>
+</html>

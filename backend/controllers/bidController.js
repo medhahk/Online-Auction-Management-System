@@ -13,7 +13,7 @@ async function placeAuctionBid(req, res, next) {
 async function listAuctionBids(req, res, next) {
   try {
     const [rows] = await db.execute(
-      `SELECT bid_id, buyer_id, bid_amount, bid_time, bid_status
+      `SELECT bid_id, bid_amount, bid_time, bid_status
        FROM BIDS WHERE auction_id = ? ORDER BY bid_amount DESC, bid_time ASC`,
       [req.params.id]
     );

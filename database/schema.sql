@@ -53,6 +53,8 @@ CREATE TABLE BUYERS (
 CREATE TABLE SELLERS (
   seller_id INT UNSIGNED NOT NULL,
   business_name VARCHAR(200) NULL,
+  store_description TEXT NULL,
+  logo_url VARCHAR(500) NULL,
   phone_number VARCHAR(30) NULL,
   business_address VARCHAR(500) NULL,
   verification_status ENUM('PENDING','VERIFIED','REJECTED') NOT NULL DEFAULT 'PENDING',
@@ -83,6 +85,9 @@ CREATE TABLE PRODUCTS (
   product_name VARCHAR(200) NOT NULL,
   description TEXT NULL,
   product_condition VARCHAR(100) NOT NULL,
+  brand VARCHAR(100) NULL,
+  model VARCHAR(100) NULL,
+  specifications TEXT NULL,
   starting_price DECIMAL(12,2) NOT NULL,
   image_url VARCHAR(500) NULL,
   approval_status ENUM('PENDING','APPROVED','REJECTED') NOT NULL DEFAULT 'PENDING',
@@ -105,6 +110,7 @@ CREATE TABLE AUCTIONS (
   current_highest_bid DECIMAL(12,2) NOT NULL DEFAULT 0.00,
   winner_bid_id INT UNSIGNED NULL,
   status ENUM('UPCOMING','ACTIVE','CLOSED','CANCELLED') NOT NULL DEFAULT 'UPCOMING',
+  seller_ending_soon_notified_at DATETIME NULL,
   created_by_admin_id INT UNSIGNED NULL,
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (auction_id),
@@ -148,6 +154,7 @@ CREATE TABLE PAYMENTS (
   amount DECIMAL(12,2) NOT NULL,
   payment_method ENUM('CARD_SIMULATION','UPI_SIMULATION','NETBANKING_SIMULATION','WALLET_SIMULATION','CASH_ON_DELIVERY') NOT NULL,
   payment_status ENUM('PENDING','SUCCESSFUL','FAILED') NOT NULL DEFAULT 'PENDING',
+  fulfillment_status ENUM('AWAITING_PAYMENT','PAID','PROCESSING','SHIPPED','DELIVERED') NOT NULL DEFAULT 'AWAITING_PAYMENT',
   payment_date DATETIME NULL,
   transaction_reference VARCHAR(100) NULL,
   PRIMARY KEY (payment_id),
@@ -177,10 +184,14 @@ CREATE TABLE NOTIFICATIONS (
   message VARCHAR(1000) NOT NULL,
   notification_type VARCHAR(50) NOT NULL,
   read_status BOOLEAN NOT NULL DEFAULT FALSE,
+  related_auction_id INT UNSIGNED NULL,
+  related_payment_id INT UNSIGNED NULL,
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (notification_id),
   INDEX idx_notifications_user_read (user_id, read_status),
-  CONSTRAINT fk_notifications_user FOREIGN KEY (user_id) REFERENCES USERS(user_id) ON DELETE CASCADE
+  CONSTRAINT fk_notifications_user FOREIGN KEY (user_id) REFERENCES USERS(user_id) ON DELETE CASCADE,
+  CONSTRAINT fk_notifications_auction FOREIGN KEY (related_auction_id) REFERENCES AUCTIONS(auction_id) ON DELETE SET NULL,
+  CONSTRAINT fk_notifications_payment FOREIGN KEY (related_payment_id) REFERENCES PAYMENTS(payment_id) ON DELETE SET NULL
 ) ENGINE=InnoDB;
 
 CREATE TABLE AUDIT_LOGS (

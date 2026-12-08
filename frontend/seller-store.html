@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Store Profile - BidSphere</title><link rel="stylesheet" href="/css/styles.css"></head>
+<body>
+  <nav class="navbar" data-nav></nav><main data-seller-root></main>
+  <script src="/js/api.js"></script><script src="/js/seller.js"></script>
+  <script>
+    SellerStudio.setup('store', 'Store Profile');
+    (async () => {
+      try {
+        const data = await BidSphere.request('/seller/store-profile');
+        const store = data.store;
+        SellerStudio.setContent(`<div class="seller-store-grid">
+          <section class="seller-panel"><h2>Store details</h2><form id="storeForm" enctype="multipart/form-data">
+            <div class="seller-form-grid">
+              <div class="form-group wide"><label for="businessName">Store name</label><input id="businessName" name="businessName" maxlength="200" value="${SellerStudio.escape(store.business_name || '')}"></div>
+              <div class="form-group"><label for="phoneNumber">Contact phone</label><input id="phoneNumber" name="phoneNumber" maxlength="30" value="${SellerStudio.escape(store.phone_number || '')}"></div>
+              <div class="form-group"><label>Verification</label><input value="${SellerStudio.escape(store.verification_status)}" disabled></div>
+              <div class="form-group wide"><label for="businessAddress">Business location</label><input id="businessAddress" name="businessAddress" maxlength="500" value="${SellerStudio.escape(store.business_address || '')}"></div>
+              <div class="form-group wide"><label for="storeDescription">Store description</label><textarea id="storeDescription" name="storeDescription" rows="5">${SellerStudio.escape(store.store_description || '')}</textarea></div>
+              <div class="form-group wide"><label for="logo">Store logo (JPEG, PNG or WebP; up to 5 MB)</label><input id="logo" name="logo" type="file" accept="image/jpeg,image/png,image/webp"><img id="logoPreview" class="seller-preview" alt="Store logo preview" ${store.logo_url ? `src="${SellerStudio.escape(store.logo_url)}"` : 'hidden'}></div>
+            </div><div id="storeMessage" class="message" aria-live="polite"></div><button class="btn" type="submit">Save store profile</button>
+          </form></section>
+          <section class="seller-panel seller-store-preview">${store.logo_url ? SellerStudio.image(store.logo_url,store.business_name) : ''}<p class="eyebrow">STORE PREVIEW</p><h2 id="previewName">${SellerStudio.escape(store.business_name || 'Your store')}</h2><p id="previewDescription" class="muted">${SellerStudio.escape(store.store_description || 'Add a description to introduce your store to buyers.')}</p><p id="previewPhone">${SellerStudio.escape(store.phone_number || '')}</p><p id="previewAddress">${SellerStudio.escape(store.business_address || '')}</p><small>Account contact details are not public.</small></section>
+        </div>`);
+        const form = document.getElementById('storeForm');
+        form.addEventListener('input', () => {
+          document.getElementById('previewName').textContent = form.elements.businessName.value || 'Your store';
+          document.getElementById('previewDescription').textContent = form.elements.storeDescription.value || 'Add a description to introduce your store to buyers.';
+          document.getElementById('previewPhone').textContent = form.elements.phoneNumber.value;
+          document.getElementById('previewAddress').textContent = form.elements.businessAddress.value;
+        });
+        form.elements.logo.addEventListener('change', () => {
+          const preview = document.getElementById('logoPreview');
+          if (preview.src.startsWith('blob:')) URL.revokeObjectURL(preview.src);
+          if (form.elements.logo.files.length) {
+            preview.src = URL.createObjectURL(form.elements.logo.files[0]);
+            preview.hidden = false;
+          }
+        });
+        form.addEventListener('submit', async event => {
+          event.preventDefault();
+          try {
+            const result = await BidSphere.request('/seller/store-profile', { method: 'PUT', body: new FormData(form) });
+            SellerStudio.toast(result.message);
+          } catch (error) { BidSphere.message(document.getElementById('storeMessage'), error.message); }
+        });
+      } catch (_error) {}
+    })();
+  </script>
+</body>
+</html>

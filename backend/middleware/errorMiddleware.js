@@ -3,13 +3,20 @@ function notFound(req, res) {
 }
 
 function errorHandler(error, _req, res, _next) {
-  const status = error.statusCode || 500;
+  const isMulterError = error.name === 'MulterError';
+  const status = isMulterError
+    ? (error.code === 'LIMIT_FILE_SIZE' ? 413 : 400)
+    : (error.statusCode || 500);
   if (status === 500) {
     console.error(error);
   }
   res.status(status).json({
     success: false,
-    message: status === 500 ? 'An unexpected server error occurred.' : error.message
+    message: isMulterError && error.code === 'LIMIT_FILE_SIZE'
+      ? 'Image must be 5 MB or smaller.'
+      : status === 500
+        ? 'An unexpected server error occurred.'
+        : error.message
   });
 }
 

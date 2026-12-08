@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Auction Results - BidSphere</title><link rel="stylesheet" href="/css/styles.css"></head>
+<body>
+  <nav class="navbar" data-nav></nav><main data-seller-root></main>
+  <script src="/js/api.js"></script><script src="/js/seller.js"></script>
+  <script>
+    SellerStudio.setup('results', 'Auction Results');
+    let offset = 0;
+    async function loadResults(append) {
+      const data = await SellerStudio.load(`/seller/results?limit=25&offset=${offset}`);
+      const rows = data.results.map(r => `<tr><td>${SellerStudio.image(r.image_url,r.product_name)}</td><td>${SellerStudio.escape(r.product_name)}<br><small>#${r.auction_id}</small></td><td>${SellerStudio.money(r.starting_price)}</td><td>${r.winning_bid === null ? '—' : SellerStudio.money(r.winning_bid)}</td><td>${SellerStudio.escape(r.bid_count)}</td><td>${SellerStudio.escape(r.winner_display || 'No winner')}</td><td>${SellerStudio.date(r.end_time)}</td><td><span class="seller-badge ${r.winning_bid === null ? 'warning' : 'success'}">${r.winning_bid === null ? 'Unsold' : 'Sold'}</span></td><td>${SellerStudio.escape(r.payment_status || '—')}</td><td>${SellerStudio.escape(r.fulfillment_status || '—')}</td></tr>`).join('');
+      const body = document.getElementById('resultRows');
+      if (append && body) body.insertAdjacentHTML('beforeend', rows);
+      else if (body) body.innerHTML = rows || '<tr><td colspan="10">No completed auctions yet.</td></tr>';
+      document.getElementById('resultMore').hidden = offset + data.pagination.limit >= data.pagination.total;
+    }
+    (async () => {
+      try {
+        SellerStudio.setContent(`<section class="seller-panel"><h2>Completed auctions</h2><p class="muted">Auction outcomes and winners are determined by the system; seller accounts cannot change results.</p>
+          <div class="seller-table-wrap"><table class="seller-table"><thead><tr><th>Image</th><th>Product / auction</th><th>Starting</th><th>Winning bid</th><th>Bids</th><th>Winner</th><th>Ended</th><th>Result</th><th>Payment</th><th>Fulfillment</th></tr></thead><tbody id="resultRows"></tbody></table></div>
+          <button id="resultMore" class="btn secondary" hidden>Load more</button></section>`);
+        document.getElementById('resultMore').addEventListener('click', () => { offset += 25; loadResults(true); });
+        await loadResults(false);
+      } catch (_error) {}
+    })();
+  </script>
+</body>
+</html>

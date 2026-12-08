@@ -1,29 +1,48 @@
 const express = require('express');
+const rateLimit = require('express-rate-limit');
 const { authenticate } = require('../middleware/authMiddleware');
 const { requireRole } = require('../middleware/roleMiddleware');
-const db = require('../config/database');
-const auctionCreate = require('../controllers/auctionCreateController');
+const { imageUpload } = require('../middleware/imageUpload');
+const seller = require('../controllers/sellerController');
 
 const router = express.Router();
+const sellerWriteLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 60,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false
+});
+
 router.use(authenticate, requireRole('SELLER'));
 
-router.post('/auctions', auctionCreate.createAuction);
-router.get('/dashboard', async (req, res, next) => {
-  try {
-    const sellerId = req.user.userId;
-    const [rows] = await db.execute(
-      `SELECT
-        (SELECT COUNT(*) FROM PRODUCTS WHERE seller_id = ?) AS total_products,
-        (SELECT COUNT(*) FROM AUCTIONS a JOIN PRODUCTS p ON p.product_id=a.product_id WHERE p.seller_id=? AND a.status='ACTIVE') AS active_auctions,
-        (SELECT COUNT(*) FROM AUCTIONS a JOIN PRODUCTS p ON p.product_id=a.product_id WHERE p.seller_id=? AND a.status='CLOSED') AS completed_auctions,
-        (SELECT COUNT(*) FROM BIDS b JOIN AUCTIONS a ON a.auction_id=b.auction_id JOIN PRODUCTS p ON p.product_id=a.product_id WHERE p.seller_id=?) AS total_bids,
-        (SELECT COUNT(*) FROM PRODUCTS WHERE seller_id=? AND approval_status='PENDING') AS pending_products`,
-      [sellerId, sellerId, sellerId, sellerId, sellerId]
-    );
-    res.json({ success: true, statistics: rows[0] });
-  } catch (error) {
-    next(error);
-  }
-});
+router.get('/dashboard', seller.dashboard);
+
+router.get('/products', seller.listProducts);
+router.post('/products', sellerWriteLimiter, ...imageUpload('image'), seller.createProduct);
+router.get('/products/eligible', seller.eligibleProducts);
+router.get('/products/:id', seller.getProduct);
+router.put('/products/:id', sellerWriteLimiter, ...imageUpload('image'), seller.updateProduct);
+router.delete('/products/:id', sellerWriteLimiter, seller.deleteProduct);
+
+router.get('/auctions', seller.listAuctions);
+router.post('/auctions', sellerWriteLimiter, seller.createAuction);
+router.get('/auctions/:id', seller.getAuction);
+router.put('/auctions/:id', sellerWriteLimiter, seller.updateAuction);
+router.post('/auctions/:id/cancel', sellerWriteLimiter, seller.cancelAuction);
+router.get('/auctions/:id/bids', seller.auctionBids);
+
+router.get('/live-bids', seller.listLiveBids);
+router.get('/results', seller.results);
+
+router.get('/orders', seller.listOrders);
+router.get('/orders/:id', seller.getOrder);
+router.put('/orders/:id/status', sellerWriteLimiter, seller.updateOrderStatus);
+
+router.get('/analytics', seller.analytics);
+router.get('/store-profile', seller.getStoreProfile);
+router.put('/store-profile', sellerWriteLimiter, ...imageUpload('logo'), seller.updateStoreProfile);
+router.get('/notifications', seller.listNotifications);
+router.put('/notifications/read-all', sellerWriteLimiter, seller.markAllNotificationsRead);
+router.put('/notifications/:id/read', seller.markNotificationRead);
 
 module.exports = router;

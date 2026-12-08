@@ -7,7 +7,7 @@ require('dotenv').config({
 const express = require('express');
 const cors = require('cors');
 const path = require('path');
-const { closeExpiredAuctions } = require('./services/auctionService');
+const { closeExpiredAuctions, notifyAuctionsEndingSoon } = require('./services/auctionService');
 const database = require('./config/database');
 const db = database.pool;
 const { notFound, errorHandler } = require('./middleware/errorMiddleware');
@@ -26,6 +26,7 @@ app.use(cors({ origin: process.env.CORS_ORIGIN || '*' }));
 app.use(express.json({ limit: '1mb' }));
 app.use(express.urlencoded({ extended: true }));
 app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
+app.use('/vendor', express.static(path.join(__dirname, 'node_modules', 'chart.js', 'dist')));
 
 app.use('/api', require('./routes/healthRoutes'));
 app.use('/api', require('./routes/databaseRoutes'));
@@ -58,6 +59,24 @@ app.get('/buyer/payment/:id', (req, res) => {
 app.get('/buyer/payment-success/:id', (req, res) => {
   res.sendFile(path.join(__dirname, '..', 'frontend', 'buyer-payment-success.html'));
 });
+const sellerPages = {
+  '/seller': 'seller-dashboard.html',
+  '/seller/products': 'seller-products.html',
+  '/seller/products/create': 'add-product.html',
+  '/seller/auctions': 'seller-auctions.html',
+  '/seller/auctions/create': 'seller-create-auction.html',
+  '/seller/live-bids': 'seller-live-bids.html',
+  '/seller/results': 'seller-results.html',
+  '/seller/orders': 'seller-orders.html',
+  '/seller/analytics': 'seller-analytics.html',
+  '/seller/store-profile': 'seller-store.html',
+  '/seller/notifications': 'seller-notifications.html'
+};
+for (const [route, page] of Object.entries(sellerPages)) {
+  app.get(route, (_req, res) => {
+    res.sendFile(path.join(__dirname, '..', 'frontend', page));
+  });
+}
 app.get('*', (req, res, next) => {
   if (req.path.startsWith('/api/')) return next();
   res.sendFile(path.join(__dirname, '..', 'frontend', 'index.html'));
@@ -71,6 +90,7 @@ async function refreshAuctionStatuses() {
     `UPDATE AUCTIONS SET status='ACTIVE'
      WHERE status='UPCOMING' AND start_time <= NOW() AND end_time > NOW()`
   );
+  await notifyAuctionsEndingSoon();
   await closeExpiredAuctions();
 }
 

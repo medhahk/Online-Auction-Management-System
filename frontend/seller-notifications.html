@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Notifications - BidSphere</title><link rel="stylesheet" href="/css/styles.css"></head>
+<body>
+  <nav class="navbar" data-nav></nav><main data-seller-root></main>
+  <script src="/js/api.js"></script><script src="/js/seller.js"></script>
+  <script>
+    SellerStudio.setup('notifications', 'Notifications');
+    let offset = 0;
+    async function loadNotifications(append) {
+      const data = await BidSphere.request(`/seller/notifications?limit=25&offset=${offset}`);
+      const rows = data.notifications.map(n => `<article class="seller-notification ${n.read_status ? '' : 'unread'}"><p>${SellerStudio.escape(n.message)}</p><small>${SellerStudio.escape(n.notification_type)} · ${SellerStudio.date(n.created_at)}</small><div class="seller-notification-actions">${n.related_auction_id ? `<a class="btn secondary" href="/seller-live-bids.html?auctionId=${n.related_auction_id}">Auction #${n.related_auction_id}</a>` : ''}${n.related_payment_id ? `<a class="btn secondary" href="/seller-orders.html">Order #${n.related_payment_id}</a>` : ''}${!n.read_status ? `<button class="btn" data-read="${n.notification_id}">Mark read</button>` : ''}</div></article>`).join('');
+      const list = document.getElementById('notificationList');
+      if (append) list.insertAdjacentHTML('beforeend', rows);
+      else list.innerHTML = rows || SellerStudio.empty('No notifications yet.');
+      document.getElementById('unreadCount').textContent = `${data.unreadCount} unread`;
+      document.getElementById('notificationMore').hidden = offset + data.pagination.limit >= data.pagination.total;
+      document.querySelectorAll('[data-read]').forEach(button => button.onclick = async () => {
+        try {
+          await BidSphere.request(`/seller/notifications/${button.dataset.read}/read`, { method: 'PUT' });
+          await loadNotifications(false);
+        } catch (error) { SellerStudio.toast(error.message, 'error'); }
+      });
+    }
+    (async () => {
+      try {
+        SellerStudio.setContent(`<section class="seller-panel"><div class="seller-panel-heading"><h2>Activity updates</h2><span id="unreadCount"></span></div><div id="notificationList"></div><button id="markAllRead" class="btn secondary">Mark all as read</button> <button id="notificationMore" class="btn secondary" hidden>Load more</button></section>`);
+        document.getElementById('markAllRead').addEventListener('click', async () => {
+          try {
+            await BidSphere.request('/seller/notifications/read-all', { method: 'PUT' });
+            await loadNotifications(false);
+          } catch (error) { SellerStudio.toast(error.message, 'error'); }
+        });
+        document.getElementById('notificationMore').addEventListener('click', () => { offset += 25; loadNotifications(true); });
+        await loadNotifications(false);
+      } catch (error) { SellerStudio.toast(error.message, 'error'); }
+    })();
+  </script>
+</body>
+</html>

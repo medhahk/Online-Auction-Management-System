@@ -1,17 +1,75 @@
 <!doctype html>
 <html lang="en">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Add Product - BidSphere</title><link rel="stylesheet" href="/css/styles.css"></head>
-<body><nav class="navbar" data-nav></nav><main class="container"><form class="card form-card" id="productForm" enctype="multipart/form-data"><h1>Add Product</h1><div class="form-group"><label>Category</label><select name="categoryId" id="category" required></select></div><div class="form-group"><label>Product name</label><input name="productName" required></div><div class="form-group"><label>Description</label><input name="description"></div><div class="form-group"><label>Condition</label><input name="productCondition" required></div><div class="form-group"><label>Starting price</label><input name="startingPrice" type="number" min="0" step="0.01" required></div><div class="form-group"><label>Image</label><input name="image" type="file" accept="image/jpeg,image/png,image/webp"></div><div id="message" class="message"></div><button class="btn" type="submit">Submit for Approval</button></form></main>
-<script src="/js/api.js"></script>
-<script>
-BidSphere.navbar();
-BidSphere.request('/products/categories').then(data=>{
- document.getElementById('category').innerHTML=data.categories.map(c=>`<option value="${c.category_id}">${c.category_name}</option>`).join('');
-});
-document.getElementById('productForm').addEventListener('submit',async event=>{
- event.preventDefault();
- const form=event.target;
- const formData=new FormData(form);
- try{await BidSphere.request('/products',{method:'POST',body:formData});BidSphere.message(document.getElementById('message'),'Product submitted for administrator approval.','success');form.reset();}catch(error){BidSphere.message(document.getElementById('message'),error.message);}
-});
-</script></body></html>
+<body>
+  <nav class="navbar" data-nav></nav><main data-seller-root></main>
+  <script src="/js/api.js"></script><script src="/js/seller.js"></script>
+  <script>
+    const productId = new URLSearchParams(location.search).get('id');
+    SellerStudio.setup('add-product', productId ? 'Edit Product' : 'Add Product');
+    (async () => {
+      try {
+        const categories = await BidSphere.request('/products/categories');
+        SellerStudio.setContent(`<section class="seller-panel"><h2>${productId ? 'Update product details' : 'Create a product listing'}</h2>
+          <p class="muted">${productId ? 'Products with an approval or auction history cannot be changed.' : 'New products are submitted to the administrator for approval.'}</p>
+          <form id="productForm" enctype="multipart/form-data">
+            <div class="seller-form-grid">
+              <div class="form-group"><label for="category">Category</label><select name="categoryId" id="category" required>${categories.categories.map(c => `<option value="${c.category_id}">${SellerStudio.escape(c.category_name)}</option>`).join('')}</select></div>
+              <div class="form-group"><label for="productName">Product name</label><input id="productName" name="productName" maxlength="200" required></div>
+              <div class="form-group"><label for="productCondition">Condition</label><input id="productCondition" name="productCondition" maxlength="100" placeholder="New, like new, good…" required></div>
+              <div class="form-group"><label for="startingPrice">Starting price (Rs.)</label><input id="startingPrice" name="startingPrice" type="number" min="0" max="9999999999.99" step="0.01" required></div>
+              <div class="form-group"><label for="brand">Brand (optional)</label><input id="brand" name="brand" maxlength="100"></div>
+              <div class="form-group"><label for="model">Model (optional)</label><input id="model" name="model" maxlength="100"></div>
+              <div class="form-group wide"><label for="description">Description</label><textarea id="description" name="description" rows="4"></textarea></div>
+              <div class="form-group wide"><label for="specifications">Specifications (optional)</label><textarea id="specifications" name="specifications" rows="3"></textarea></div>
+              <div class="form-group wide"><label for="image">Product image (JPEG, PNG or WebP; up to 5 MB)</label><input id="image" name="image" type="file" accept="image/jpeg,image/png,image/webp"><img id="imagePreview" class="seller-preview" alt="Selected product image preview" hidden></div>
+            </div>
+            <div id="productMessage" class="message" aria-live="polite"></div>
+            <button class="btn" type="submit">${productId ? 'Save changes' : 'Submit for approval'}</button>
+            <a class="btn secondary" href="/seller-products.html">Cancel</a>
+          </form></section>`);
+        const form = document.getElementById('productForm');
+        const imageInput = document.getElementById('image');
+        imageInput.addEventListener('change', () => {
+          const preview = document.getElementById('imagePreview');
+          if (preview.src.startsWith('blob:')) URL.revokeObjectURL(preview.src);
+          preview.hidden = !imageInput.files.length;
+          if (imageInput.files.length) preview.src = URL.createObjectURL(imageInput.files[0]);
+        });
+
+        if (productId) {
+          const data = await BidSphere.request(`/seller/products/${encodeURIComponent(productId)}`);
+          const p = data.product;
+          if (p.approval_status === 'APPROVED' || p.auction_id) {
+            form.querySelectorAll('input,select,textarea,button[type=submit]').forEach(control => control.disabled = true);
+            SellerStudio.toast('Approved or auction-linked products are locked from editing.', 'error');
+          }
+          for (const [field, value] of Object.entries({
+            categoryId: p.category_id, productName: p.product_name, productCondition: p.product_condition,
+            startingPrice: p.starting_price, brand: p.brand, model: p.model,
+            description: p.description, specifications: p.specifications
+          })) form.elements[field].value = value ?? '';
+          if (p.image_url) {
+            const preview = document.getElementById('imagePreview');
+            preview.src = p.image_url;
+            preview.hidden = false;
+          }
+        }
+
+        form.addEventListener('submit', async event => {
+          event.preventDefault();
+          const message = document.getElementById('productMessage');
+          try {
+            const endpoint = productId ? `/seller/products/${encodeURIComponent(productId)}` : '/seller/products';
+            const result = await BidSphere.request(endpoint, { method: productId ? 'PUT' : 'POST', body: new FormData(form) });
+            SellerStudio.toast(result.message);
+            window.location.assign('/seller-products.html');
+          } catch (error) {
+            BidSphere.message(message, error.message);
+          }
+        });
+      } catch (_error) {}
+    })();
+  </script>
+</body>
+</html>

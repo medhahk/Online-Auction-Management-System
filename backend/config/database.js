@@ -12,6 +12,15 @@ const pool = mysql.createPool({
   timezone: 'Z'
 });
 
+pool.on('connection', connection => {
+  connection.query("SET time_zone = '+00:00'", error => {
+    if (error) {
+      console.error(`Could not set MySQL session timezone to UTC: ${error.message}`);
+      connection.destroy();
+    }
+  });
+});
+
 async function testDatabaseConnection() {
   const connection = await pool.getConnection();
   try {
@@ -22,6 +31,12 @@ async function testDatabaseConnection() {
     const [versionRows] = await connection.query(
       'SELECT VERSION() AS mysql_version'
     );
+    const [timezoneRows] = await connection.query(
+      'SELECT @@session.time_zone AS session_timezone'
+    );
+    if (timezoneRows[0].session_timezone !== '+00:00') {
+      throw new Error('MySQL session timezone is not UTC.');
+    }
 
     return {
       connected: true,

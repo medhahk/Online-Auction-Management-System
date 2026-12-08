@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Orders & Payments - BidSphere</title><link rel="stylesheet" href="/css/styles.css"></head>
+<body>
+  <nav class="navbar" data-nav></nav><main data-seller-root></main>
+  <script src="/js/api.js"></script><script src="/js/seller.js"></script>
+  <script>
+    SellerStudio.setup('orders', 'Orders & Payments');
+    let offset = 0;
+    const nextStatus = { PAID: 'PROCESSING', PROCESSING: 'SHIPPED', SHIPPED: 'DELIVERED' };
+    async function loadOrders(append) {
+      const status = document.getElementById('paymentFilter')?.value || '';
+      const fulfillment = document.getElementById('fulfillmentFilter')?.value || '';
+      const data = await SellerStudio.load(`/seller/orders?limit=25&offset=${offset}&status=${encodeURIComponent(status)}&fulfillment=${encodeURIComponent(fulfillment)}`);
+      const rows = data.orders.map(o => `<tr><td>#${o.payment_id}<br><small>Auction #${o.auction_id}</small></td><td>${SellerStudio.image(o.image_url,o.product_name)}<strong>${SellerStudio.escape(o.product_name)}</strong></td><td>${SellerStudio.escape(o.buyer_display)}</td><td>${SellerStudio.money(o.amount)}</td><td>${SellerStudio.escape(o.payment_status)}</td><td>${SellerStudio.escape(o.fulfillment_status)}</td><td>${SellerStudio.escape(o.transaction_reference || '—')}</td><td>${SellerStudio.date(o.payment_date)}</td><td>${nextStatus[o.fulfillment_status] && o.payment_status === 'SUCCESSFUL' ? `<button class="btn" data-payment="${o.payment_id}" data-next="${nextStatus[o.fulfillment_status]}">Mark ${nextStatus[o.fulfillment_status].toLowerCase()}</button>` : '—'}</td></tr>`).join('');
+      const body = document.getElementById('orderRows');
+      if (append && body) body.insertAdjacentHTML('beforeend', rows);
+      else if (body) body.innerHTML = rows || '<tr><td colspan="9">No orders match your filters.</td></tr>';
+      document.getElementById('orderMore').hidden = offset + data.pagination.limit >= data.pagination.total;
+      document.querySelectorAll('[data-payment]').forEach(button => button.onclick = async () => {
+        if (!window.confirm(`Advance this paid order to ${button.dataset.next.toLowerCase()}?`)) return;
+        try {
+          const result = await BidSphere.request(`/seller/orders/${button.dataset.payment}/status`, { method: 'PUT', body: JSON.stringify({ status: button.dataset.next }) });
+          SellerStudio.toast(result.message);
+          await loadOrders(false);
+        } catch (error) { SellerStudio.toast(error.message, 'error'); }
+      });
+    }
+    (async () => {
+      try {
+        SellerStudio.setContent(`<section class="seller-panel"><h2>Winning bids and simulated payments</h2><p class="muted">Payments are simulated by BidSphere; no real funds are transferred. Sellers cannot alter payment amounts, transaction references, or payment status.</p>
+          <div class="seller-toolbar"><select id="paymentFilter"><option value="">All payment states</option><option>PENDING</option><option>SUCCESSFUL</option><option>FAILED</option></select><select id="fulfillmentFilter"><option value="">All fulfillment states</option><option>AWAITING_PAYMENT</option><option>PAID</option><option>PROCESSING</option><option>SHIPPED</option><option>DELIVERED</option></select></div>
+          <div class="seller-table-wrap"><table class="seller-table"><thead><tr><th>Order / auction</th><th>Product</th><th>Buyer</th><th>Winning bid</th><th>Payment</th><th>Fulfillment</th><th>Transaction ref.</th><th>Paid at</th><th>Action</th></tr></thead><tbody id="orderRows"></tbody></table></div>
+          <button id="orderMore" class="btn secondary" hidden>Load more</button></section>`);
+        document.getElementById('paymentFilter').addEventListener('change', () => { offset = 0; loadOrders(false); });
+        document.getElementById('fulfillmentFilter').addEventListener('change', () => { offset = 0; loadOrders(false); });
+        document.getElementById('orderMore').addEventListener('click', () => { offset += 25; loadOrders(true); });
+        await loadOrders(false);
+      } catch (_error) {}
+    })();
+  </script>
+</body>
+</html>

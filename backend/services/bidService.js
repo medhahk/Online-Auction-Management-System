@@ -40,6 +40,13 @@ async function placeBid(buyerId, auctionId, bidAmount) {
     }
 
     await connection.execute(
+      `INSERT INTO NOTIFICATIONS (user_id,message,notification_type,related_auction_id)
+       SELECT DISTINCT buyer_id, ?, 'OUTBID', ?
+       FROM BIDS
+       WHERE auction_id=? AND bid_status IN ('VALID','WINNING') AND buyer_id<>?`,
+      [`You have been outbid on auction #${auctionId}.`, auctionId, auctionId, buyerId]
+    );
+    await connection.execute(
       `UPDATE BIDS SET bid_status = 'OUTBID'
        WHERE auction_id = ? AND bid_status IN ('VALID','WINNING')`,
       [auctionId]
@@ -54,12 +61,9 @@ async function placeBid(buyerId, auctionId, bidAmount) {
       [amount, auctionId]
     );
     await connection.execute(
-      `INSERT INTO NOTIFICATIONS (user_id, message, notification_type)
-       SELECT buyer_id, ?, 'OUTBID'
-       FROM BIDS
-       WHERE auction_id = ? AND buyer_id <> ? AND bid_status = 'VALID'
-       GROUP BY buyer_id`,
-      [`You have been outbid on auction #${auctionId}.`, auctionId, buyerId]
+      `INSERT INTO NOTIFICATIONS (user_id,message,notification_type,related_auction_id)
+       VALUES (?,?,'NEW_BID',?)`,
+      [auction.seller_id, `A new bid was placed on auction #${auctionId}.`, auctionId]
     );
     await connection.execute(
       'INSERT INTO AUDIT_LOGS (user_id, action, entity_name, record_id) VALUES (?, ?, ?, ?)',

@@ -1,22 +1,48 @@
 <!doctype html>
 <html lang="en">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Seller Dashboard - BidSphere</title><link rel="stylesheet" href="/css/styles.css"></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Seller Studio - BidSphere</title><link rel="stylesheet" href="/css/styles.css"></head>
 <body>
   <nav class="navbar" data-nav></nav>
-  <main class="container">
-    <h1>Seller Dashboard</h1>
-    <div class="stats" id="stats"></div>
-  </main>
-  <script src="/js/api.js"></script>
+  <main data-seller-root></main>
+  <script src="/js/api.js"></script><script src="/js/seller.js"></script>
   <script>
-    BidSphere.navbar();
-    BidSphere.request('/seller/dashboard').then(data=>{
-      const s=data.statistics;
-      document.getElementById('stats').innerHTML=[
-        ['Total products',s.total_products],['Active auctions',s.active_auctions],['Completed auctions',s.completed_auctions],
-        ['Total bids',s.total_bids],['Pending approval',s.pending_products]
-      ].map(([label,value])=>`<div class="stat"><strong>${value}</strong>${label}</div>`).join('');
-    }).catch(error=>document.getElementById('stats').innerHTML=`<p>${error.message}</p>`);
+    SellerStudio.setup('overview', 'Overview');
+    (async () => {
+      try {
+        const data = await SellerStudio.load('/seller/dashboard');
+        const s = data.statistics;
+        const products = data.recentProducts.map(p => `<tr><td>${SellerStudio.image(p.image_url,p.product_name)}</td><td>${SellerStudio.escape(p.product_name)}</td><td>${SellerStudio.escape(p.category_name)}</td><td>${SellerStudio.escape(p.approval_status)}</td></tr>`).join('');
+        const auctions = data.activeAuctions.map(a => `<tr><td>${SellerStudio.escape(a.product_name)}</td><td>${SellerStudio.escape(a.status)}</td><td>${SellerStudio.money(a.current_highest_bid)}</td><td>${SellerStudio.escape(a.bid_count)}</td><td>${SellerStudio.date(a.end_time)}</td></tr>`).join('');
+        const bids = data.recentBids.map(b => `<tr><td>${SellerStudio.escape(b.product_name)}</td><td>${SellerStudio.escape(b.bidder_display)}</td><td>${SellerStudio.money(b.bid_amount)}</td><td>${SellerStudio.date(b.bid_time)}</td></tr>`).join('');
+        const orders = data.recentOrders.map(o => `<tr><td>${SellerStudio.escape(o.product_name)}</td><td>${SellerStudio.money(o.amount)}</td><td>${SellerStudio.escape(o.payment_status)}</td><td>${SellerStudio.escape(o.fulfillment_status)}</td></tr>`).join('');
+        const notifications = data.notifications.map(n => `<li>${SellerStudio.escape(n.message)} <small>${SellerStudio.date(n.created_at)}</small></li>`).join('');
+        SellerStudio.setContent(`
+          <section class="welcome-card"><div><p class="eyebrow">YOUR SELLER BUSINESS</p><h2>Welcome, ${SellerStudio.escape(BidSphere.user().username)}</h2><p class="muted">Track your listings, auctions, orders and store performance.</p></div><div class="seller-quick-actions"><a class="btn secondary" href="/add-product.html">Add Product</a> <a class="btn" href="/seller-create-auction.html">Create Auction</a></div></section>
+          <div class="seller-stats">
+            ${SellerStudio.stat('Total products',s.total_products)}
+            ${SellerStudio.stat('Published products',s.published_products)}
+            ${SellerStudio.stat('Draft / awaiting approval',s.draft_products)}
+            ${SellerStudio.stat('Active auctions',s.active_auctions)}
+            ${SellerStudio.stat('Upcoming auctions',s.upcoming_auctions)}
+            ${SellerStudio.stat('Completed auctions',s.completed_auctions)}
+            ${SellerStudio.stat('Bids received',s.total_bids)}
+            ${SellerStudio.stat('Successful sales',s.successful_sales)}
+            ${SellerStudio.stat('Payments pending',s.pending_payments)}
+            ${SellerStudio.stat('Payments successful',s.successful_payments)}
+            ${SellerStudio.stat('Winning bid value',SellerStudio.money(s.winning_bid_value),'Auction value; not a payout')}
+          </div>
+          <section class="seller-panel"><div class="seller-panel-heading"><h2>Quick actions</h2></div><div class="seller-quick-actions"><a class="btn" href="/seller-products.html">My Products</a><a class="btn" href="/seller-auctions.html">My Auctions</a><a class="btn" href="/seller-orders.html">Orders</a><a class="btn" href="/seller-analytics.html">Analytics</a><a class="btn secondary" href="/seller-store.html">Store Profile</a></div></section>
+          <section class="seller-panel"><div class="seller-panel-heading"><h2>Recent products</h2><a href="/seller-products.html">View all</a></div>${SellerStudio.table(['Image','Product','Category','Status'],products,'No products listed yet. Add your first product.')}
+          </section>
+          <section class="seller-panel"><div class="seller-panel-heading"><h2>Active & upcoming auctions</h2><a href="/seller-auctions.html">View all</a></div>${SellerStudio.table(['Product','Status','Current bid','Bids','Ends'],auctions,'No active or upcoming auctions.')}
+          </section>
+          <section class="seller-panel"><div class="seller-panel-heading"><h2>Recent bids</h2><a href="/seller-live-bids.html">Monitor live bids</a></div>${SellerStudio.table(['Auction','Bidder','Amount','Received'],bids,'No bids received yet.')}
+          </section>
+          <section class="seller-panel"><div class="seller-panel-heading"><h2>Recent orders & payments</h2><a href="/seller-orders.html">View all</a></div>${SellerStudio.table(['Product','Winning bid','Payment','Fulfillment'],orders,'No completed auction orders yet.')}
+          </section>
+          <section class="seller-panel"><div class="seller-panel-heading"><h2>Notifications</h2><a href="/seller-notifications.html">View notifications</a></div>${notifications ? `<ul>${notifications}</ul>` : SellerStudio.empty('You are all caught up.')}</section>`);
+      } catch (_error) {}
+    })();
   </script>
 </body>
 </html>

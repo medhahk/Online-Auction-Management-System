@@ -1,5 +1,6 @@
 const db = require('../config/database');
 const { closeExpiredAuctions } = require('../services/auctionService');
+const sellerController = require('./sellerController');
 
 async function listAuctions(req, res, next) {
   try {
@@ -81,7 +82,7 @@ async function auctionDetails(req, res, next) {
     );
     if (!rows.length) return res.status(404).json({ success: false, message: 'Auction not found.' });
     const [bids] = await db.execute(
-      `SELECT bid_id, buyer_id, bid_amount, bid_time, bid_status
+      `SELECT bid_id, bid_amount, bid_time, bid_status
        FROM BIDS WHERE auction_id = ? ORDER BY bid_amount DESC, bid_time ASC`,
       [req.params.id]
     );
@@ -92,13 +93,17 @@ async function auctionDetails(req, res, next) {
 }
 
 async function updateAuction(req, res, next) {
+  if (req.user.role === 'SELLER') {
+    return sellerController.updateAuction(req, res, next);
+  }
   const { startTime, endTime, minimumBidIncrement } = req.body;
   try {
     if (!['SELLER','ADMIN'].includes(req.user.role)) {
       return res.status(403).json({ success:false, message:'Only sellers or administrators may update auctions.' });
     }
     const [owned] = await db.execute(
-      `SELECT a.auction_id,a.status,p.seller_id
+      `SELECT a.auction_id,a.status,p.seller_id,
+              (SELECT COUNT(*) FROM BIDS b WHERE b.auction_id=a.auction_id) AS bid_count
        FROM AUCTIONS a JOIN PRODUCTS p ON p.product_id=a.product_id
        WHERE a.auction_id=?`,
       [req.params.id]
@@ -107,14 +112,33 @@ async function updateAuction(req, res, next) {
     if (req.user.role === 'SELLER' && owned[0].seller_id !== req.user.userId) {
       return res.status(403).json({ success:false, message:'This auction belongs to another seller.' });
     }
+    if (req.user.role === 'SELLER' && (owned[0].status !== 'UPCOMING' || owned[0].bid_count > 0)) {
+      return res.status(409).json({ success:false, message:'Only upcoming auctions with no bids can be updated.' });
+    }
     if (owned[0].status === 'CLOSED') return res.status(400).json({ success:false, message:'Closed auctions cannot be updated.' });
-    if (minimumBidIncrement !== undefined && Number(minimumBidIncrement) <= 0) {
+    if (minimumBidIncrement !== undefined && (!Number.isFinite(Number(minimumBidIncrement)) || Number(minimumBidIncrement) <= 0)) {
       return res.status(400).json({ success:false, message:'Minimum bid increment must be positive.' });
+    }
+    const start = startTime === undefined ? undefined : new Date(startTime);
+    const end = endTime === undefined ? undefined : new Date(endTime);
+    if ((startTime !== undefined && !Number.isFinite(start.getTime())) || (endTime !== undefined && !Number.isFinite(end.getTime()))) {
+      return res.status(400).json({ success:false, message:'Auction dates must be valid.' });
+    }
+    if (req.user.role === 'SELLER') {
+      const current = await db.execute(
+        'SELECT start_time,end_time FROM AUCTIONS WHERE auction_id=?',
+        [req.params.id]
+      );
+      const nextStart = start || new Date(current[0][0].start_time);
+      const nextEnd = end || new Date(current[0][0].end_time);
+      if (nextStart <= new Date() || nextEnd <= nextStart || nextEnd - nextStart > 30 * 24 * 60 * 60 * 1000) {
+        return res.status(400).json({ success:false, message:'Auction must start in the future and last no longer than 30 days.' });
+      }
     }
     await db.execute(
       `UPDATE AUCTIONS SET start_time=COALESCE(?,start_time), end_time=COALESCE(?,end_time),
        minimum_bid_increment=COALESCE(?,minimum_bid_increment) WHERE auction_id=?`,
-      [startTime || null, endTime || null, minimumBidIncrement === undefined ? null : minimumBidIncrement, req.params.id]
+      [start || null, end || null, minimumBidIncrement === undefined ? null : minimumBidIncrement, req.params.id]
     );
     res.json({ success:true, message:'Auction updated.' });
   } catch (error) { next(error); }
